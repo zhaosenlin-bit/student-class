@@ -6,7 +6,7 @@
  * 这一份把清单里的每一个地址都真的取一遍，看是不是每个都能拿到
  * 正确的字节——不多不少，正好是清单里写的那一个。
  *
- *   node tools/check-live-downloads.mjs --base https://codebn.cn/leqixiang
+ *   node tools/check-live-downloads.mjs --base https://example.com/courseware
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,10 +18,16 @@ const arg = (n, d) => {
   const i = args.indexOf(`--${n}`);
   return i >= 0 && args[i + 1] ? args[i + 1] : d;
 };
-const BASE = arg('base', 'https://codebn.cn/leqixiang').replace(/\/+$/, '');
+const BASE = arg('base', '').replace(/\/+$/, '');
 const OUT = arg('out', '');
 const CONC = Number(arg('conc', 24));
 const LOCAL = arg('local', 'dist');
+
+if (!BASE) {
+  console.error('要指一下线上地址：--base <线上地址>');
+  console.error('例如：node tools/check-live-downloads.mjs --base https://example.com/courseware');
+  process.exit(1);
+}
 
 const catalog = JSON.parse(fs.readFileSync(path.join(ROOT, 'catalog', 'catalog.json'), 'utf8'));
 const products = catalog.products || [];

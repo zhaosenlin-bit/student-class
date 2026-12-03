@@ -1,5 +1,5 @@
 /*
- * 上线前查一遍：把课件库挂到官网目录下以后，nginx 到底会把哪些文件
+ * 发布前查一遍：把课件库挂到站点目录下以后，nginx 到底会把哪些文件
  * 挡掉、拿错。
  *
  * 这台机器上没有 nginx 可跑，所以这里按 nginx 的定位匹配规则重演一遍：
@@ -16,9 +16,9 @@
  * 这个把 dist 下每一个文件都过一遍，报出挡掉的和顶掉的。
  *
  * 用法：
- *   node tools/check-nginx-mount.mjs --site C:\kaifa\my_website\nginx.conf
- *   node tools/check-nginx-mount.mjs --conf deploy/nginx-static-subfolder.conf \
- *        --site C:\kaifa\my_website\nginx.conf
+ *   node tools/check-nginx-mount.mjs --site <站点的 nginx.conf>
+ *   node tools/check-nginx-mount.mjs --conf deploy/nginx-static.conf \
+ *        --site <站点的 nginx.conf>
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -29,10 +29,10 @@ const arg = (name, fallback) => {
   return i >= 0 && argv[i + 1] ? argv[i + 1] : fallback;
 };
 
-const SITE = arg('--site', 'C:/kaifa/my_website/nginx.conf');
-const MOUNT = arg('--mount', '/leqixiang');
+const SITE = arg('--site', '');
+const MOUNT = arg('--mount', '/courseware');
 const ROOT = path.resolve(arg('--root', 'dist'));
-const CONF = arg('--conf', 'deploy/nginx-static-subfolder.conf');
+const CONF = arg('--conf', 'deploy/nginx-static.conf');
 const OUT = arg('--out', 'receipts/nginx-mount.json');
 
 /* ---------------------------------------------------------------- 解析 */
@@ -183,6 +183,12 @@ function outcomeFor(loc, uri, onDisk) {
 
 /* -------------------------------------------------------------- 跑一遍 */
 
+if (!SITE) {
+  console.error('要指一下站点的 nginx 配置：--site <nginx.conf>');
+  console.error('例如：node tools/check-nginx-mount.mjs --site <站点>/nginx.conf');
+  process.exit(2);
+}
+
 const siteLocations = readLocations(SITE);
 const mountLocations = readLocations(CONF);
 
@@ -195,7 +201,7 @@ if (!mountLocations.length) {
   process.exit(2);
 }
 
-// 官网原有的规则排在前面，课件库挂载规则接在后面——
+// 站点原有的规则排在前面，课件库挂载规则接在后面——
 // 顺序只影响正则之间，正则被 ^~ 挡掉以后顺序不影响。
 const allLocations = [...siteLocations, ...mountLocations];
 
@@ -285,7 +291,7 @@ const report = {
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 fs.writeFileSync(OUT, `${JSON.stringify(report, null, 2)}\n`);
 
-console.log(`官网配置：${SITE}`);
+console.log(`站点配置：${SITE}`);
 console.log(`挂载配置：${CONF}`);
 console.log(`逐个文件过一遍：${files.length} 个`);
 console.log('');
@@ -299,7 +305,7 @@ console.log(`取不到的：${missing.length}`);
 console.log(`隐藏文件：${dotfileTotal} 个，挡住 ${dotfileTotal - dotfiles.length} 个，露出 ${dotfiles.length} 个`);
 console.log('');
 for (const r of siteResults) {
-  console.log(`  官网自己的 ${r.uri.padEnd(16)} → ${r.how} ${r.loc}`);
+  console.log(`  站点自己的 ${r.uri.padEnd(16)} → ${r.how} ${r.loc}`);
 }
 
 if (denied.length || wrongBody.length || missing.length || dotfiles.length) {

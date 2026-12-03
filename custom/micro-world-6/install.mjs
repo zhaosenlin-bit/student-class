@@ -68,5 +68,6 @@ for (const rel of ['mirror/leqixiang/catalog.json', 'mirror/xbjiaoyu/catalog.jso
 
 console.log('✔ 《微小世界》已装进课件库：');
 for (const line of done) console.log('  · ' + line);
-console.log('\n启动：node server/server.mjs');
-console.log('打开：http://localhost:4173/  在课件库里搜「微小世界」即可看到。');
+console.log('\n重新出包：node tools/export-static.mjs --out dist --slim');
+console.log('本地预览：node tools/launch-library.mjs');
+console.log('打开后搜「微小世界」即可看到。');

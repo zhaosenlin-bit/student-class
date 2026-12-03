@@ -1,11 +1,48 @@
-# 乐启享课件库
+# 乐启享互动课件库
 
-一个**交互课件库**，收录 1448 门课件。看目录 → 在线预览 → 下载，
-打开就能用，不需要登录，不收费。
+一个**可以直接用的互动课件库**：1449 门能拖、能点、能出结果的课件，
+在线预览或打包下载，断网也能打开。
 
-## 本地运行
+不需要注册，不需要登录，不收费。
 
-只用 Node 自带模块，不用 `npm install`：
+## 这个项目在做什么
+
+课堂上的互动课件大多是「能看不能碰」的：视频、图片、动画，学生只能被动接受。
+真正能形成理解的东西，往往是「把参数拖一拖，看现象怎么变」——
+把光源挪一挪看影子，把物体放进盐水看沉浮，把滑块拖过去看曲线怎么爬升。
+
+这个项目把这些能动手的课件收拢到一处，做成一个**可检索、可预览、可带走**的库：
+
+- **找得到**——按学段、学科、章节浏览，也能直接搜关键词；
+- **用得上**——点开就能在浏览器里操作课件，拖参数、切换视图、做题；
+- **带得走**——一门课打包成一个 ZIP，拷到任何一台电脑上双击就能开，
+  不联网也行；
+- **说得清**——每一门课件的作者、来源、许可协议都在库里的《许可与署名》页
+  和对应目录的 `NOTICE.md` 中逐条记录。
+
+换句话说：**把散落在各处的优质互动课件，收进一个能检索、能预览、能离线使用的库，
+并把每份素材的出处交代清楚。**
+
+## 库里有什么
+
+| | |
+| --- | --- |
+| 课件总数 | 1449 门 |
+| 覆盖学段 | 小学 · 初中 · 高中 |
+| 主要学科 | 物理 924 · 数学 245 · 化学 109 · 生物 43 · 地理 39 · 英语 28 |
+| 其他学科 | 历史 · 语文 · 科学 · 编程 · 美术 · 音乐 · 信息技术等 |
+| 形态 | 单文件 HTML 课件、3D 交互仿真、积木编程课、演示与教师工具 |
+| 离线 | 全部资源随课件一起存放，断网可完整运行，页面不请求任何站外地址 |
+| 体积 | 成品约 3.5 GB / 1.7 万个文件 |
+
+课件分为三类：**单文件交互课件**（双击即开）、**3D 实验室仿真**
+（PhET、物理实验室等开源仿真）、**积木编程课**（Blockly 积木课）。
+所有课件的界面、加载动画、页签图标与版权说明都做过统一改写，
+去掉了登录、付费与统计脚本，外部字体、脚本和图片全部本地保存。
+
+## 先看一眼
+
+成品是纯静态目录，任何静态服务器都能跑起来。本地预览：
 
 ```powershell
 node tools/static/serve-static.mjs --root dist --port 4180
@@ -17,30 +54,42 @@ node tools/static/serve-static.mjs --root dist --port 4180
 没在跑就把它叫起来，等它能应答了再打开浏览器。关掉它用
 `node tools/launch-library.mjs --stop`。
 
-## 部署
+> 仓库里不包含课件本体（成品约 3.5 GB，不适合进版本库）。
+> 拿到成品目录后，用上面的命令起本地预览即可；
+> 想要自己重新出包，见下面《从源码出包》。
 
-课件库是**纯静态**的：没有后端、没有数据库、没有登录。成品是一个文件夹，
-放在任意域名下都能打开——里面所有地址都是相对的。
+## 仓库里有什么
+
+| 目录 | 内容 |
+| --- | --- |
+| `site/` | 站点外壳：首页、目录、预览器、下载面板、样式与脚本 |
+| `catalog/` | 目录数据（`catalog.json`）：1449 门课件的元信息与来源标注 |
+| `tools/` | 出包、修补、验收的全部脚本，只用 Node 自带模块 |
+| `deploy/` | 发布用的服务器配置样例与部署指南 |
+| `receipts/` | 最近一次全库验收留下的记录（结果都是真跑出来的） |
+| `docs/` | 赛事文档等对外资料 |
+
+技术上是三段：**纯静态的前端外壳** + **一份目录数据** + **一层工具链**。
+没有后端，没有数据库，没有登录，没有构建依赖——`git clone` 完直接 `node` 就能跑工具。
+
+## 从源码出包
+
+出包需要课件原始素材（单独归档，不进仓库）。素材就位后：
 
 ```powershell
-node tools/export-static.mjs --out dist --slim
+node tools/sync-shell.mjs                                # 把 site/ 的外壳同步到素材里
+node tools/export-static.mjs --out dist --slim           # 出成品
+node tools/remove-dead-program-assets.mjs --fix          # 去掉抓取时留下的死文件
+node tools/prune-empty-dirs.mjs --root dist --fix        # 去掉空目录
+node tools/fix-download-paths.mjs --root dist --fix      # 改掉下载清单里写坏的路径
+node tools/fix-course-launchers.mjs --root dist          # 课件的启动脚本：已在跑就直接打开
 ```
 
 `--slim` 会把各门课件里重复的那份素材收进 `dist/shared/`，只留一份；
 字节一样却存了两遍的，改成硬链接，磁盘上同样只占一份。
-1448 门课件原本 7.1 GB，成品 3.6 GB（磁盘上实际占 3.2 GB），
-课件照旧能打开、能下载。
+1449 门课件原本 7.1 GB，成品 3.5 GB，课件照旧能打开、能下载。
 
-出包以后再收拾两处：
-
-```powershell
-node tools/remove-dead-program-assets.mjs --fix   # 去掉抓取时顺手存下的死文件
-node tools/prune-empty-dirs.mjs --root dist --fix # 去掉空目录
-node tools/fix-download-paths.mjs --root dist --fix # 改掉清单里写坏的路径
-node tools/fix-course-launchers.mjs --root dist   # 课件的启动脚本：已在跑就直接打开
-```
-
-出包之后要跑一遍验收，再把验收里报出来的缺文件放回课件自己的目录：
+出包之后跑一遍验收，把验收里报出来的缺文件放回课件自己的目录：
 
 ```powershell
 node tools/check-static-site.mjs --base http://127.0.0.1:4180 --cdp 9333 --out receipts/static-site.json
@@ -51,112 +100,68 @@ node tools/restore-missing.mjs --root dist --receipts receipts/static-site.json
 只有跑起来才会露出来。`restore-missing.mjs` 照着验收记录把它们放回去，
 一个字都不差地放，放完再验一遍就干净了。
 
-打成部署包：
+打成发布包（包解开就是能直接发布的那一层）：
 
 ```powershell
 node tools/pack-static.mjs --root dist --out <放包的地方>
 ```
 
-包里最外面一层是 `leqixiang/`，解开就是能直接挂到网站目录下的那一层。
-打完包会解开核对一遍，名字和内容都要和成品一样才算过。
+## 发布
 
-### 挂到官网目录下
+成品是**纯静态**的：没有后端、没有数据库、没有登录，
+里面所有地址都是相对的，放到哪个路径下都能打开。
 
-把 `dist/` 整个传成官网根目录下的 `leqixiang/`，再把
-[deploy/nginx-static-subfolder.conf](deploy/nginx-static-subfolder.conf)
-里的几段加进 codebn.cn 的 server 段，课件库就挂在
-`https://codebn.cn/leqixiang/` 下面。
+推荐做法：**把成品目录作为静态站点发布**——传到对象存储 / 静态托管服务，
+或者直接用 Nginx、Apache、Caddy 托管这一个目录；前面再挂 CDN 就更好。
+服务器上不需要跑任何应用进程，也不需要装 Node。
 
-那几段里的 `^~` 不能去掉。官网原有的规则会挡掉课件自带的
-`启动课件.sh`，少了 `^~`，有 393 门课的下载包会是坏的（浏览器打包时
-不报错，把 403 的错误页当文件内容收进去了）。
+三步：
 
-这个坑有一道专门的检查：照着 nginx 的定位匹配规则，把官网配置和
-挂载配置放在一起，把每一个文件过一遍，看有没有被挡掉的、有没有
-拿错内容的。
+1. **出包**——`node tools/export-static.mjs --out dist --slim`，得到成品目录；
+2. **上传**——把整个目录传上去（对象存储可用
+   `node tools/upload-oss.mjs --root dist --prefix <前缀> --skip-unchanged --clean`）；
+3. **验收**——对发布地址跑一遍下面的验收脚本，确认每一门课件都打得开。
 
-```powershell
-node tools/check-nginx-mount.mjs --site <官网的 nginx.conf>
-```
+发布用到的服务器配置样例与完整步骤见
+[deploy/部署指南.md](deploy/部署指南.md)，
+里面有 Nginx 的反代与直挂两种写法，以及几个容易踩的坑（`^~`、
+`proxy_pass` 不带路径、强制下载响应头、缓存策略）。
 
-### 放到对象存储上
+## 验收工具
 
-课件有点大，放在自己的服务器上不划算。传到对象存储更合适——
-课件资源放在账号下**自己的前缀** `leqixiang/` 里，
-和这个账号下的别的东西各走各的，互不掺和：
+这一层是这个项目的重点：课件多到靠人点是点不完的，靠脚本逐门跑。
 
-```powershell
-node tools/upload-oss.mjs --root dist --prefix leqixiang --skip-unchanged --clean
-```
-
-桶名、区域和账号写在 `work/oss.txt`（不进仓库）或者环境变量里，
-命令行不用再写。桶要设成「公共读」，别人才能直接打开。
-`--skip-unchanged` 会跳过桶里和本地一模一样的文件；
-`--clean` 把前缀下多出来的旧文件清掉，让桶里的东西和 `dist/` 完全一致。
-
-服务器上不占地方，只是把请求转过去，写法见 `deploy/nginx-oss.conf`，
-一步一步怎么上线见 [deploy/部署说明.md](deploy/部署说明.md)。
-那一段里的 `^~` 同样不能去掉，道理和上面一样。
-转发的时候要去掉一个头：
-
-```nginx
-proxy_hide_header Content-Disposition;
-proxy_hide_header x-oss-force-download;
-```
-
-桶上开了「强制下载」，回来的每个对象都带着 `Content-Disposition: attachment`，
-浏览器会把它当文件下载，而不是打开成网页——网页就白费了。课件自己的
-「下载」按钮不受影响：那一份是在浏览器里打包的。
-
-`proxy_pass` 后面**不要带路径**，浏览器发来的地址原样转过去，
-课件里那些中文、空格、表情符号的文件名才对得上。
-
-想照着线上的样子在本地看，就起这个：
-
-```powershell
-node tools/serve-oss.mjs --prefix leqixiang --mount /leqixiang --port 4181
-```
-
-## 目录
-
-| 目录 | 内容 |
+| 脚本 | 查什么 |
 | --- | --- |
-| `site/` | 站点外壳（页面、样式、脚本） |
-| `catalog/` | 课件目录数据（1448 门课目的元信息） |
-| `tools/` | 重建、修补、验收脚本 |
-| `deploy/` | 上线用的转发配置 |
-| `receipts/` | 最近一次全库验收的记录 |
+| `check-static-site.mjs` | 逐门课件在线预览是否正常、有无缺文件 |
+| `check-course-health.mjs` | 逐门课件能否打开、控制台有无报错 |
+| `check-shell-ui.mjs` | 目录、筛选、搜索、打不开时的路由 |
+| `check-download-manifests.mjs` | 下载清单里的地址有没有写坏 |
+| `check-live-downloads.mjs` | 发布地址上，清单里的每个文件都取一遍 |
+| `check-course-launchers.mjs` | 启动脚本：双击能开、重复双击只起一个 |
+| `check-oss-mirror.mjs` | 远端与本地的文件逐一对照 |
+| `check-cache-freshness.mjs` | 线上发的是最新版还是旧版 |
+| `check-covers.mjs` | 每一门课的封面图在不在 |
+| `check-font-links.mjs` | 样式表和字体地址有没有断链 |
+| `fix-shared-refs.mjs --dry` | 有没有地址跑出课件目录 |
 
-成品是 `dist/`，成品里的资源在对象存储上。出包用的原始素材不放在项目里，
-需要重新出包时再从归档中取。
-
-## 验收
-
-```powershell
-node tools\check-static-site.mjs --base http://127.0.0.1:4180 --cdp 9333   # 逐门课件预览
-node tools\check-course-health.mjs --base http://127.0.0.1:4180 --cdp 9333 # 逐门课件打开
-node tools\check-shell-ui.mjs --base http://127.0.0.1:4180 --cdp 9333      # 目录、筛选、搜索、打不开的路由
-node tools\check-oss-mirror.mjs --root dist --prefix leqixiang             # 桶里的文件和本地逐一对照
-node tools\check-download-manifests.mjs --root dist                       # 下载清单里的地址有没有写坏
-node tools\check-course-launchers.mjs --root dist --live 3                # 启动脚本：双击能开、重复双击只起一个
-node tools\check-cache-freshness.mjs                                     # 线上发的是最新版还是旧版
-node tools\check-covers.mjs --root dist                                     # 每一门课的封面图在不在
-node tools\check-font-links.mjs --root dist                                # 样式表和字体地址有没有断链
-node tools\fix-shared-refs.mjs --root dist --dry                           # 有没有地址跑出课件目录
-node tools\check-nginx-mount.mjs --site <官网的 nginx.conf>                 # 上线后每一个文件会不会被挡
-```
-
-放到对象存储上以后，把地址换成对象存储的那个，一样逐门走查：
+常用写法：
 
 ```powershell
-node tools\check-static-site.mjs --base https://<桶名>.oss-cn-hangzhou.aliyuncs.com/leqixiang --cdp 9333
-node tools\check-live-downloads.mjs --base https://codebn.cn/leqixiang     # 下载清单里的每个文件都取一遍
+node tools/check-static-site.mjs --base http://127.0.0.1:4180 --cdp 9333
+node tools/check-course-health.mjs --base http://127.0.0.1:4180 --cdp 9333
+node tools/check-shell-ui.mjs --base http://127.0.0.1:4180 --cdp 9333
+node tools/check-download-manifests.mjs --root dist
+node tools/check-oss-mirror.mjs --root dist --prefix <前缀>
 ```
 
-## 说明
+最近一次全库验收的结果放在 `receipts/`：1449 门课件逐门在真浏览器里打开，
+0 失败、0 缺失、0 站外请求。
+
+## 许可与署名
 
 课件由本项目**整理、再创作**而成，整理完成的作品公开给大家使用。
-品牌为乐启享（[codebn.cn](https://codebn.cn/)）。
+品牌为乐启享。
 
 每一份素材的来源、许可与署名，逐条写在对应来源目录下的 `NOTICE.md` 里，
 目录数据的 `author` / `license` / `sourceUrl` 字段也记着同样的信息。
@@ -164,3 +169,18 @@ node tools\check-live-downloads.mjs --base https://codebn.cn/leqixiang     # 下
 哪一部分沿用原作者的许可。请一并保留这些说明。
 
 页面上的《许可与署名》列出了完整的来源清单。
+
+## 参与共建
+
+欢迎补充课件、修正目录信息、改进工具链。动手之前可以先看：
+
+- [NOTICE.md](NOTICE.md)——收录素材时必须遵守的许可约定；
+- `receipts/` 里的验收记录——改完之后照着同样的脚本跑一遍，数字说话。
+
+新收录的课件请在对应来源目录下放一份 `NOTICE.md`，写清作者、许可和出处，
+并在 `catalog/catalog.json` 里补上 `author` / `license` / `sourceUrl`。
+
+## 许可
+
+站点外壳、目录数据与工具链以 [MIT 许可](LICENSE) 发布。
+收录的课件与素材沿用各自的原许可，详见 [NOTICE.md](NOTICE.md)。

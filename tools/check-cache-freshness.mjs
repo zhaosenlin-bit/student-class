@@ -17,8 +17,9 @@
  * 同一个。同一个就说明服务器在回放它存下来的那份，没回源——这是缓存最
  * 明显的指纹，一眼就能看出来。
  *
- *   node tools/check-cache-freshness.mjs
- *   node tools/check-cache-freshness.mjs --scope all --out receipts/cache-freshness.json
+ *   node tools/check-cache-freshness.mjs --site <线上地址> --origin <源站地址>
+ *   node tools/check-cache-freshness.mjs --site <线上地址> --origin <源站地址> \
+ *        --scope all --out receipts/cache-freshness.json
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -31,16 +32,21 @@ const arg = (n, d) => {
   return i >= 0 && args[i + 1] ? args[i + 1] : d;
 };
 
-const SITE = arg('site', 'https://codebn.cn/leqixiang').replace(/\/+$/, '');
-const ORIGIN = arg(
-  'origin',
-  'https://teaching-platform-files.oss-cn-hangzhou.aliyuncs.com/leqixiang'
-).replace(/\/+$/, '');
+const SITE = arg('site', '').replace(/\/+$/, '');
+const ORIGIN = arg('origin', '').replace(/\/+$/, '');
 const LOCAL = path.resolve(ROOT, arg('root', 'dist'));
 const SCOPE = arg('scope', 'changed'); // changed | all
 const DAYS = Number(arg('days', 2));
 const CONC = Number(arg('conc', 16));
 const OUT = arg('out', '');
+
+if (!SITE || !ORIGIN) {
+  console.error('要指一下线上地址和源站地址：');
+  console.error('  --site <线上地址>   --origin <源站地址>');
+  console.error('例如：node tools/check-cache-freshness.mjs --site https://example.com/courseware \\');
+  console.error('        --origin https://your-bucket.oss-cn-hangzhou.aliyuncs.com/courseware');
+  process.exit(1);
+}
 
 /* 文件名里有中文、空格、表情符号，地址里要转义好才不会走偏。 */
 const encode = (rel) => rel.split('/').map(encodeURIComponent).join('/');
