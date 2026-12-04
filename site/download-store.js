@@ -208,7 +208,7 @@ export function createDownloadUI({ api, esc, product, main, modal, toast }) {
      * 才知道自己拿到的这份东西是谁做的、能怎么用。
      */
     const byline = p.author
-      ? `内容来源：${p.author} · ${p.license || ''}（详见项目文档 NOTICE）`
+      ? `内容来源：${p.author} · ${p.license || ''}`
       : '课件改编整理与本地化：乐启享机器人 · 内容来自开放许可课件，来源与许可见项目文档（NOTICE）';
     /*
      * 工具与源码没有可打包的课件，它们就是一个个文件。给一个通往
