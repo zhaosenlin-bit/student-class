@@ -22,6 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { localizeCourse } from './lib/localize.mjs';
 import { coverSvg, landingHtml } from './lib/landing.mjs';
 import { zipDirectory } from './lib/zip.mjs';
+import { stripWatermarks } from './lib/dewatermark.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(process.argv[2] || path.join(here, '..', '..'));
@@ -262,6 +263,9 @@ for (const item of manifest.items) {
         bytes,
       });
     }
+
+    /* 水印处理放在最后：另备的版本（files/）也要一起清。 */
+    for (const target of TARGETS) stripWatermarks(path.join(target, item.id));
 
     /* 3. 把站外的第三方库搬回来 */
     const first = path.join(TARGETS[0], item.id);
