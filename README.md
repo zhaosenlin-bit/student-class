@@ -80,7 +80,12 @@ node tools/static/serve-static.mjs --root dist --port 4180
 
 ## 从源码出包
 
-出包需要课件原始素材（单独归档，不进仓库）。素材就位后：
+出包需要课件原始素材与本地服务（单独归档，不进仓库）：
+`tools/export-static.mjs` 从本机 `127.0.0.1:4173` 把每门课件取下来打包，
+这个服务不在仓库里，所以完整出包只适合维护者。
+只想改外壳或工具链的话，拿到一份现成的 `dist/` 就能开始。
+
+素材与服务就位后：
 
 ```powershell
 node tools/sync-shell.mjs                                # 把 site/ 的外壳同步到素材里

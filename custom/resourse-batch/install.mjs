@@ -69,6 +69,16 @@ const safeName = name =>
   String(name).replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ' ').trim();
 
 /*
+ * 打源码包时不要的东西。
+ *
+ * 原作者的源码文件夹里常常夹着构建产物：Windows 打包出来的
+ * `.windows-build/`、`dist/`、`node_modules/`。这些不是源码，
+ * 体积却是源码的几十倍，塞进去只是让人多下载几百兆。
+ */
+const ZIP_SKIP = new Set(['.git', 'node_modules', '.windows-build', 'dist', 'release', '.cache']);
+const zipSkip = name => ZIP_SKIP.has(name);
+
+/*
  * 课件里留着一条通往作者店铺的购买链接。
  *
  * 库里给的就是完整的一份，页面上却写着「点击获取完整版」——话不对，
@@ -238,7 +248,7 @@ for (const item of manifest.items) {
         fs.mkdirSync(dir, { recursive: true });
         const to = path.join(dir, version.name);
         if (version.zip) {
-          zipDirectory(from, to);
+          zipDirectory(from, to, { skip: zipSkip });
         } else {
           fs.copyFileSync(from, to);
         }
@@ -284,7 +294,7 @@ for (const item of manifest.items) {
         const dir = path.join(target, item.id, 'files');
         fs.mkdirSync(dir, { recursive: true });
         const to = path.join(dir, file.name);
-        if (file.zip) zipDirectory(from, to);
+        if (file.zip) zipDirectory(from, to, { skip: zipSkip });
         else fs.copyFileSync(from, to);
       }
       const bytes = fs.statSync(path.join(TARGETS[0], item.id, 'files', file.name)).size;

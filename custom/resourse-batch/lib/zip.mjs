@@ -23,18 +23,21 @@ function crc32(bytes) {
   return (c ^ 0xffffffff) >>> 0;
 }
 
-function walk(dir, base = dir, out = []) {
+function walk(dir, base = dir, out = [], skip = () => false) {
   for (const it of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, it.name);
-    if (it.isDirectory()) walk(p, base, out);
+    if (it.isDirectory()) {
+      if (skip(it.name)) continue;
+      walk(p, base, out, skip);
+    }
     else out.push(p);
   }
   return out;
 }
 
 /* 把一个目录打成一个 zip，落在 outFile。 */
-export function zipDirectory(dir, outFile, { prefix = '' } = {}) {
-  const files = walk(dir);
+export function zipDirectory(dir, outFile, { prefix = '', skip = () => false } = {}) {
+  const files = walk(dir, dir, [], skip);
   const parts = [];
   const central = [];
   let offset = 0;
