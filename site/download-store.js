@@ -49,6 +49,77 @@ export function createDownloadUI({ api, esc, product, main, modal, toast }) {
     (p.dimension === '2d' ? '二维' : '三维') + (integrated(p) ? '整合版' : '独立版');
 
   /*
+   * 这一份东西能不能整包带走。
+   *
+   * 课件可以——浏览器把整个文件夹打成一个压缩包交到手上。工具与源码
+   * 不行：它们的本体就是安装包与压缩包，一个版本一个链接更直接。
+   */
+  const packable = p => p.canDownload !== false;
+
+  /*
+   * 卡片与详情页上的那行小字。
+   *
+   * 课件写的是版本，工具与源码写的是形态——「客户端」「源码包」比
+   * 「二维独立版」更说明白它是什么。
+   */
+  const badgeLabel = p =>
+    packable(p)
+      ? `${p.subject} · ${editionLabel(p)}`
+      : `${p.subject} · ${p.kind || '资源'}`;
+
+  /*
+   * 文件有多大。
+   */
+  const sizeText = bytes => {
+    if (!bytes) return '';
+    const mb = bytes / 1048576;
+    return mb >= 1 ? `${mb.toFixed(1)} MB` : `${Math.round(bytes / 1024)} KB`;
+  };
+
+  /*
+   * 可下载的文件。
+   *
+   * 一个版本一行，写清楚是什么系统、什么版本、多大，再给一个直接把
+   * 它拿走的手。文件名本身是站点里的相对地址，浏览器照着它去取。
+   */
+  const fileList = files =>
+    `<ul class="download-file-list">` +
+    files
+      .map(file => {
+        const meta = [file.platform, file.version].filter(Boolean).join(' · ');
+        const size = sizeText(file.bytes);
+        return (
+          `<li class="download-file">` +
+          `<div class="download-file-text">` +
+          `<strong>${esc(file.label)}</strong>` +
+          (meta ? `<span class="download-file-meta">${esc(meta)}</span>` : '') +
+          (file.note ? `<span class="download-file-note">${esc(file.note)}</span>` : '') +
+          `</div>` +
+          `<div class="download-file-side">` +
+          (size ? `<span class="download-file-size">${esc(size)}</span>` : '') +
+          `<a class="button small" href="./${esc(file.path)}" download>↓ 下载</a>` +
+          `</div>` +
+          `</li>`
+        );
+      })
+      .join('') +
+    `</ul>`;
+
+  /*
+   * 源码的入口。
+   *
+   * 有公开仓库的，就给一个去仓库的按钮；没有的，这一段不出现。
+   */
+  const repoBlock = repo =>
+    repo
+      ? `<section class="download-repo"><h2>源码</h2><p>${esc(
+          repo.note || ''
+        )}</p><a class="button" href="${esc(repo.url)}" target="_blank" rel="noopener">${esc(
+          repo.label || '打开源码仓库'
+        )} ↗</a></section>`
+      : '';
+
+  /*
    * 目录上方的版本条。
    *
    * 五个版本，每个后面跟着一个份数，在宽屏上是一行按钮，在手机上会
@@ -77,7 +148,17 @@ export function createDownloadUI({ api, esc, product, main, modal, toast }) {
   };
 
   function card(p) {
-    return `<article class="product-card download-resource"><a class="cover" href="#course/${esc(p.id)}"><img src="${esc(p.cover)}" alt="${esc(p.title)}课件画面" loading="lazy" decoding="async" width="720" height="405"><span class="cover-badge">${esc(p.subject)} · ${editionLabel(p)}</span></a><div class="card-body"><div class="card-meta"><span>${esc((p.stages || []).join(' · '))}</span></div><a class="card-title" href="#course/${esc(p.id)}"><h3>${esc(p.title)}</h3></a><p class="card-description">${plain(p.description)}</p><div class="download-card-actions"><button class="button wide" data-lq-preview-start="${esc(p.id)}">▶ 在线预览</button><button class="button secondary wide" data-download-action="download" data-id="${esc(p.id)}">↓ 下载</button></div></div></article>`;
+    /*
+     * 课件给的是「预览」与「下载」两个动作。工具与源码没有可打包的
+     * 课件可下载，就给一个通往详情页的入口——那里列着各个版本。
+     */
+    const hasFiles = Array.isArray(p.files) && p.files.length > 0;
+    const take = packable(p)
+      ? `<button class="button secondary wide" data-download-action="download" data-id="${esc(p.id)}">↓ 下载</button>`
+      : `<a class="button secondary wide" href="#course/${esc(p.id)}">${
+          hasFiles ? '↓ 查看下载' : p.repo ? '↗ 查看源码' : '查看介绍'
+        }</a>`;
+    return `<article class="product-card download-resource"><a class="cover" href="#course/${esc(p.id)}"><img src="${esc(p.cover)}" alt="${esc(p.title)}课件画面" loading="lazy" decoding="async" width="720" height="405"><span class="cover-badge">${esc(badgeLabel(p))}</span></a><div class="card-body"><div class="card-meta"><span>${esc((p.stages || []).join(' · '))}</span></div><a class="card-title" href="#course/${esc(p.id)}"><h3>${esc(p.title)}</h3></a><p class="card-description">${plain(p.description)}</p><div class="download-card-actions"><button class="button wide" data-lq-preview-start="${esc(p.id)}">▶ 在线预览</button>${take}</div></div></article>`;
   }
 
   /*
@@ -122,10 +203,27 @@ export function createDownloadUI({ api, esc, product, main, modal, toast }) {
      * 这一份课件是乐启享整理并本地化的：页面、图片、说明与离线运行都
      * 是这里做的。内容来自开放许可的课件，原作者的署名与许可写在项目
      * 的 NOTICE 里。
+     *
+     * 有署名的，就直接把署名与许可写在这一页上——读者不必去翻文档
+     * 才知道自己拿到的这份东西是谁做的、能怎么用。
      */
-    const byline =
-      '课件改编整理与本地化：乐启享机器人 · 内容来自开放许可课件，来源与许可见项目文档（NOTICE）';
-    const actions = `<button class="button wide" data-lq-preview="${esc(p.id)}">▶ 在线预览</button><button class="button secondary wide" data-download-action="download" data-id="${esc(p.id)}">↓ 下载课件</button>`;
+    const byline = p.author
+      ? `内容来源：${p.author} · ${p.license || ''}（详见项目文档 NOTICE）`
+      : '课件改编整理与本地化：乐启享机器人 · 内容来自开放许可课件，来源与许可见项目文档（NOTICE）';
+    /*
+     * 工具与源码没有可打包的课件，它们就是一个个文件。给一个通往
+     * 文件列表的按钮，比给一个按不动的下载按钮诚实。
+     */
+    const files = p.files || [];
+    const actions = packable(p)
+      ? `<button class="button wide" data-lq-preview="${esc(p.id)}">▶ 在线预览</button><button class="button secondary wide" data-download-action="download" data-id="${esc(p.id)}">↓ 下载课件</button>`
+      : `<button class="button wide" data-lq-preview="${esc(p.id)}">▶ 在线预览</button>${
+          files.length
+            ? `<a class="button secondary wide" href="#download-files">↓ 查看可下载文件</a>`
+            : p.repo
+              ? `<a class="button secondary wide" href="${esc(p.repo.url)}" target="_blank" rel="noopener">↗ 打开源码仓库</a>`
+              : ''
+        }`;
     const lead = lede
       ? `<div class="download-lede" data-lq-lede><div class="download-lede-text" data-lq-lede-text>${richText(lede)}</div><button type="button" class="download-lede-more" data-lq-lede-toggle aria-expanded="false">展开简介</button></div>`
       : '';
@@ -136,7 +234,14 @@ export function createDownloadUI({ api, esc, product, main, modal, toast }) {
       )
       .join('');
     document.title = p.title + ' · 乐启享';
-    main().innerHTML = `<article class="download-detail"><a class="intro-back" href="#catalog">← 课件库</a><header><p class="eyebrow">${esc((p.stages || []).join(' · '))} / ${esc(p.subject)}</p><h1>${esc(p.title)}</h1><p class="download-byline">${byline}</p>${lead}</header><div class="download-overview"><figure class="download-cover"><img class="download-cover-image" src="${esc(p.cover)}" alt="${esc(p.title)}课件画面" fetchpriority="high" width="1280" height="720"><div class="lq-preview" data-lq-preview-host hidden></div></figure><aside class="download-panel"><span class="download-chip">${editionLabel(p)} · HTML 课件</span>${actions}</aside></div><section class="download-content" id="course-content"><h2>教学内容</h2><div class="course-modules">${modules}</div></section></article>`;
+    const fileSection = files.length
+      ? `<section class="download-files" id="download-files"><h2>可下载的文件</h2><p class="download-files-note">按自己的系统挑一个版本，装上就能用。</p>${fileList(
+          files
+        )}</section>`
+      : '';
+    main().innerHTML = `<article class="download-detail"><a class="intro-back" href="#catalog">← 课件库</a><header><p class="eyebrow">${esc((p.stages || []).join(' · '))} / ${esc(p.subject)}</p><h1>${esc(p.title)}</h1><p class="download-byline">${byline}</p>${lead}</header><div class="download-overview"><figure class="download-cover"><img class="download-cover-image" src="${esc(p.cover)}" alt="${esc(p.title)}课件画面" fetchpriority="high" width="1280" height="720"><div class="lq-preview" data-lq-preview-host hidden></div></figure><aside class="download-panel"><span class="download-chip">${esc(badgeLabel(p))}</span>${actions}</aside></div><section class="download-content" id="course-content"><h2>教学内容</h2><div class="course-modules">${modules}</div></section>${fileSection}${repoBlock(
+      p.repo
+    )}</article>`;
   }
 
   /*
