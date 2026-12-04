@@ -118,7 +118,7 @@ const replaceInPages = (target, from, to) => {
 
 /* --------------------------------------------------- 目录里的一条 -- */
 
-function catalogEntry(item, extra) {
+function catalogEntry(item, extra, coverExt = 'png') {
   const stages = item.stages && item.stages.length ? item.stages : ['通用'];
   const entry = {
     id: item.id,
@@ -133,7 +133,7 @@ function catalogEntry(item, extra) {
     features: item.features || [],
     modules: item.modules || [],
     taxonomy: item.taxonomy || [],
-    cover: `./images/course-covers-v13/${item.id}.svg`,
+    cover: `./images/course-covers-v13/${item.id}.${coverExt}`,
     dimension: '2d',
     edition: '独立版',
     kind: item.kind || '课件',
@@ -321,9 +321,22 @@ for (const item of manifest.items) {
     }
   }
 
-  /* 4. 封面 */
+  /*
+   * 4. 封面
+   *
+   * 封面用真实画面：截图放在本目录的 covers/ 下，装的时候复制过去。
+   * 万一某一条没有截图，才退回画一张渐变文字图。
+   */
   fs.mkdirSync(COVER_DIR, { recursive: true });
-  fs.writeFileSync(path.join(COVER_DIR, `${item.id}.svg`), coverSvg(item), 'utf8');
+  const shot = path.join(here, 'covers', `${item.id}.png`);
+  let coverExt = 'png';
+  if (fs.existsSync(shot)) {
+    fs.copyFileSync(shot, path.join(COVER_DIR, `${item.id}.png`));
+  } else {
+    coverExt = 'svg';
+    fs.writeFileSync(path.join(COVER_DIR, `${item.id}.svg`), coverSvg(item), 'utf8');
+    console.warn('  ! 没有截图，退回生成的封面：' + item.id);
+  }
 
   /* 5. 下载清单 */
   for (const target of TARGETS) {
@@ -363,7 +376,7 @@ for (const item of manifest.items) {
   }
 
   /* 6. 目录登记 */
-  const entry = catalogEntry(item, extra);
+  const entry = catalogEntry(item, extra, coverExt);
   const catalogs = [
     path.join(root, 'catalog', 'catalog.json'),
     path.join(root, 'dist', 'catalog.json'),
