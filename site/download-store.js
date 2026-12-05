@@ -24,7 +24,7 @@ export const matchesDownloadEdition = (product, edition = 'all') =>
       ? product.edition === 'integrated'
       : product.edition !== 'integrated'));
 
-export function createDownloadUI({ api, esc, product, main, modal, toast }) {
+export function createDownloadUI({ api, esc, product, main, modal, toast, close }) {
   /*
    * 卡片上的说明是一段带着标记的正文。详情页会保留这些段落的形状，
    * 卡片却要把它折成两行——在那里，标记本身会变成读者看到的东西。
@@ -283,7 +283,38 @@ export function createDownloadUI({ api, esc, product, main, modal, toast }) {
    * 下载直接取库里那一份文件，所以没有额度、没有选卡、也没有确认
    * 弹窗：点「下载」，文件就准备好了。
    */
+  /*
+   * 点「下载」先问一句：电脑版还是手机版。
+   *
+   * 没有手机版的课件直接走原来的 ZIP 流程；有的就先摊开两个选择，
+   * 手机用户不用先下一个电脑版压缩包再去找安装包。
+   */
   async function download(id) {
+    if (busy) return;
+    const p = product(id);
+    if (!p) return;
+    const mobiles = mobileFilesOf(p);
+    if (mobiles.length && packable(p)) {
+      modal(
+        `<div class="dialog-content download-ready"><span class="download-chip">选择版本</span><h2>${esc(
+          p.title
+        )}</h2><p>电脑上玩就下载 ZIP；手机或平板上玩就装安装包。</p><button class="button wide" data-download-zip="${esc(
+          id
+        )}">↓ 电脑版（ZIP）</button>${mobiles
+          .map(
+            f =>
+              `<a class="button secondary wide" href="./${esc(f.path)}" download>↓ ${esc(f.label)}${
+                f.platform ? ` · ${esc(f.platform)}` : ''
+              }</a>`
+          )
+          .join('')}</div>`
+      );
+      return;
+    }
+    return prepareZip(id);
+  }
+
+  async function prepareZip(id) {
     if (busy) return;
     const p = product(id);
     if (!p) return;
@@ -318,6 +349,13 @@ export function createDownloadUI({ api, esc, product, main, modal, toast }) {
    * 剩下的动作一个也不接：本地版没有可买的东西。
    */
   document.addEventListener('click', async e => {
+    const zip = e.target.closest('[data-download-zip]');
+    if (zip) {
+      e.preventDefault();
+      close();
+      await prepareZip(zip.dataset.downloadZip);
+      return;
+    }
     const save = e.target.closest('[data-download-save]');
     if (save) {
       const expires = Number(save.dataset.downloadExpires);
