@@ -173,9 +173,7 @@ export function landingHtml(item, files) {
     }
     ${modules ? `<h2>包含什么</h2>${modules}` : ''}
     ${repo}
-    <p class="foot">${esc(item.author || '乐启享')} · ${esc(
-      item.license || ''
-    )} · 乐启享互动课件库</p>
+    <p class="foot">${esc(item.license || '')} · 乐启享互动课件库</p>
   </div>
 </body>
 </html>

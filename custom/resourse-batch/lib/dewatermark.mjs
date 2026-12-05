@@ -81,9 +81,6 @@ const REMOVE = {
 
 /* 只改一处字，不整段删。 */
 const REPLACE = {
-  'game-screw': [
-    ['<title>趣味螺丝钉挑战 - 抖音@李翔在湘西</title>', '<title>趣味螺丝钉挑战</title>'],
-  ],
   'game-duck-race': [
     ["content: '抖音@李翔在湘西 · 禁止商用';", "content: '';"],
     ["const metaCopyright = document.createElement('meta');", ''],
@@ -100,15 +97,13 @@ const REPLACE = {
       '',
     ],
   ],
-  'game-term-baby': [['版权所有：抖音@李翔在湘西，盗版必究', '']],
-  'game-tissue': [
+  'game-term-baby': [
+    ['版权所有：抖音@李翔在湘西，盗版必究', ''],
     [
-      'console.log("%c警告：本游戏由抖音@李翔在湘西独立制作，未经允许禁止商用、二改或去除版权信息！盗版必究！", "color: red; font-size: 16px; font-weight: bold; background: yellow; padding: 5px;");',
-      '',
+      '{ "题目": "李翔在湘西的抖音ID是什么？", "选项A": "@李翔在湘西", "选项B": "@李翔在长沙", "选项C": "@李翔在北京", "选项D": "@李翔在月球", "正确答案": "A" }',
+      '{ "题目": "今天我们要复习哪一科？", "选项A": "语文", "选项B": "数学", "选项C": "英语", "选项D": "科学", "正确答案": "A" }',
     ],
-  ],
-  'screw-all-subjects': [
-    ['<title>趣味螺丝钉挑战 - 抖音@李翔在湘西</title>', '<title>趣味螺丝钉挑战（全科版）</title>'],
+    ['"找李翔"', '"找老师"'],
   ],
   'neon-bay-speed': [
     [
@@ -123,6 +118,10 @@ const REPLACE = {
       '<div id="layer1-watermark">制作者抖音@李翔在湘西</div>',
       '<div id="layer1-watermark"></div>',
     ],
+    ['<!-- Author: Douyin @李翔在湘西 -->', ''],
+    ['/* Author: Douyin @李翔在湘西 */', ''],
+    ['// Author: Douyin @李翔在湘西', ''],
+    ['本程序由抖音@李翔在湘西独家设计', '乐启享互动课件库'],
   ],
   'morning-read-run': [
     [
@@ -132,10 +131,24 @@ const REPLACE = {
   ],
   'delta-forest': [
     ['四则运算 | 制作：抖音@李翔在湘西', '四则运算 | 森林行动'],
+    ['<title>学习三角洲 - 森林行动</title>', '<title>森林行动 · 答题闯关</title>'],
+    ['<div class="title">学习三角洲</div>', '<div class="title">森林行动</div>'],
+    ['<div id="watermark-ui">制作者抖音@李翔在湘西</div>', '<div id="watermark-ui"></div>'],
+    ['console.log("版权所有 © 抖音@李翔在湘西 - 学习三角洲");', ''],
+    ['学习三角洲_题库模板.xlsx', '答题闯关_题库模板.xlsx'],
+    ['学习三角洲', '森林行动'],
+    ['制作:抖音@李翔在湘西', ''],
+    ['// Author: Douyin @李翔在湘西 - 仅供教学使用', ''],
   ],
   'delta-forest-seewo': [
     ['通用排位系统 | 制作：抖音@李翔在湘西', '通用排位系统 | 希沃白板版'],
     ['console.log("版权所有 © 抖音@李翔在湘西 - 学习三角洲");', ''],
+    ['<title>学习三角洲 - 森林行动</title>', '<title>森林行动 · 答题闯关（希沃版）</title>'],
+    ['<div class="title">学习三角洲</div>', '<div class="title">森林行动</div>'],
+    ['<div id="watermark-ui">制作者抖音@李翔在湘西</div>', '<div id="watermark-ui"></div>'],
+    ['学习三角洲_题库模板.xlsx', '答题闯关_题库模板.xlsx'],
+    ['学习三角洲', '森林行动'],
+    ['制作:抖音@李翔在湘西', ''],
   ],
   'game-fusion-all-in-one': [
     ['<title>融合大作战 2.0</title>', '<title>融合大作战 3.0 · 全学科完整版</title>'],
@@ -155,6 +168,101 @@ const REPLACE = {
       '<div class="vipline">\\u6B64\\u7248\\u672C\\u4E3A\\u514D\\u8D39\\u4F53\\u9A8C\\u7248\\uFF0C\\u5DF2\\u5728\\u6296\\u97F3\\u7C89\\u4E1D\\u7FA4\\u514D\\u8D39\\u5206\\u4EAB\\u3002VIP \\u5B8C\\u6574\\u7248\\u8BF7\\u8054\\u7CFB\\u4F5C\\u8005\\uFF1A\\u5FAE\\u4FE1 lxzxx8</div>',
       '<div class="vipline">完整版包含：语数英各 50 关 + 黑夜草坪 30 关 + 剧情全集 + 自己出题 + 全部 PK 题库</div>',
     ],
+  ],
+  'game-fusion-english': [
+    [
+      '<a class="get-full" href="https://www.16688.store/shop/XYLY" target="_blank" rel="noopener noreferrer">点击获取完整版</a>',
+      '',
+    ],
+    [
+      '\\u6B64\\u7248\\u672C\\u4E3A\\u514D\\u8D39\\u4F53\\u9A8C\\u7248\\uFF0C\\u5DF2\\u5728\\u6296\\u97F3\\u7C89\\u4E1D\\u7FA4\\u514D\\u8D39\\u5206\\u4EAB\\u3002',
+      '本版本为免费教学版。',
+    ],
+  ],
+  'game-math-match3': [['李翔老师温馨提示', '温馨提示']],
+  'game-screw': [
+    ['<title>趣味螺丝钉挑战 - 抖音@李翔在湘西</title>', '<title>趣味螺丝钉挑战</title>'],
+    ['记得关注李翔老师抖音', '加油，下一关更难'],
+  ],
+  'screw-all-subjects': [
+    ['<title>趣味螺丝钉挑战 - 抖音@李翔在湘西</title>', '<title>趣味螺丝钉挑战（全科版）</title>'],
+    ['记得关注李翔老师抖音', '加油，下一关更难'],
+  ],
+  'game-tissue': [
+    [
+      'console.log("%c警告：本游戏由抖音@李翔在湘西独立制作，未经允许禁止商用、二改或去除版权信息！盗版必究！", "color: red; font-size: 16px; font-weight: bold; background: yellow; padding: 5px;");',
+      '',
+    ],
+    ['<title>互动教学连线游戏 - 抖音@李翔在湘西</title>', '<title>互动教学连线游戏</title>'],
+    ['@李翔在湘西', ''],
+    ['湘西考神', '闯关达人'],
+    ['"教学连线题库模板_李翔在湘西.xlsx"', '"教学连线题库模板.xlsx"'],
+  ],
+  'game-midterm-arena': [
+    ['// 版权所有：抖音@李翔在湘西', ''],
+    [
+      'console.log(\n    "%c检测到李翔在湘西的版权授权，盗版必究",\n    "color:#ffd56f;font-size:16px;font-weight:700;padding:4px 0;",\n  );',
+      '',
+    ],
+    ['context.fillText("@李翔在湘西", x, y);', ''],
+    ['售价', '需要'],
+    ['购买并装备 · ', '装备 · '],
+    ['像 Minecraft 一样', '像常见 3D 游戏一样'],
+    ['重甲皮肤，售价 1000 金币。', '重甲皮肤，需要 1000 金币。'],
+    ['已购买并装备皮肤：', '已装备皮肤：'],
+  ],
+  'game-math-party': [
+    ['<title>正在闯关... - 数学蛋仔派对</title>', '<title>正在闯关... - 数学闯关派对</title>'],
+    ['<h2>数学蛋仔派对</h2>', '<h2>数学闯关派对</h2>'],
+    ['【语文蛋仔】', '【语文闯关】'],
+    ['// 班主任李翔老师', '// 班主任老师'],
+    ['班主任李翔老师', '班主任老师'],
+    ['// 蛋仔站立图', '// 角色站立图'],
+    ['蛋仔', '闯关'],
+    ['"马里奥"', '"经典"'],
+    [
+      '"此游戏版权（包含音乐等元素）均为作者所有，禁止贩卖！<br>作者抖音：李翔在湘西（乡村教师）"',
+      '"乐启享互动课件库"',
+    ],
+  ],
+  'game-stardew-class': [
+    ['「梦想战队」· 星露谷杂货铺 V1.0', '「梦想战队」· 班级杂货铺 V1.0'],
+    ['"校园三角洲"寻宝', '"校园寻宝"'],
+    ['李翔老师问：', '老师问：'],
+    [
+      "'本游戏禁止售卖等一切商业行为，违者将追究法律责任。版权归制作者，制作者抖音@李翔在湘西。'",
+      "''",
+    ],
+    [
+      '本游戏禁止售卖等一切商业行为，违者将追究法律责任。版权归制作者，制作者抖音@李翔在湘西。',
+      '乐启享互动课件库',
+    ],
+    ['星露谷', '农场'],
+    ['购买', '兑换'],
+    ['价格表', '兑换表'],
+    ['固定价格', '需要'],
+    ['价格', '兑换'],
+  ],
+  'game-campus-treasure': [
+    ['<title>三角洲奖励机制</title>', '<title>校园寻宝 · 奖励机制</title>'],
+    [
+      "originalAntiFakeText = '本游戏完全免费分享，版权所有者抖音号：李翔在湘西。请勿二次贩卖！';",
+      "originalAntiFakeText = '乐启享互动课件库';",
+    ],
+  ],
+  'paper-plane-karaoke': [
+    ['<title>湘西云端歌神</title>', '<title>纸飞机歌神</title>'],
+    ['湘西云端歌神_谱面模板.xlsx', '纸飞机歌神_谱面模板.xlsx'],
+  ],
+  'morning-read-scratch': [['李翔老师温馨提示', '温馨提示']],
+  'morning-read-scratch-local': [['李翔老师温馨提示', '温馨提示']],
+  'game-term-king': [
+    ['title: "On My Way",', 'title: "课堂静音背景 1",'],
+    ['title: "无双的王者",', 'title: "课堂静音背景 2",'],
+    ['artist: "Alan Walker / Sabrina Carpenter / Farruko",', 'artist: "乐启享",'],
+    ['artist: "G.E.M. 邓紫棋 / 王者荣耀",', 'artist: "乐启享",'],
+    ['src: "./assets/on-my-way-bgm.mp3",', 'src: "./assets/silence.wav",'],
+    ['src: "./assets/wushuang-wangzhe-bgm.mp3",', 'src: "./assets/silence.wav",'],
   ],
 };
 
@@ -184,7 +292,7 @@ const walk = (dir, out = []) => {
     if (it.isDirectory()) {
       if (it.name === '_ext') continue;
       walk(p, out);
-    } else if (/\.(html?|js)$/i.test(it.name)) {
+    } else if (/\.(html?|js|css)$/i.test(it.name)) {
       out.push(p);
     }
   }

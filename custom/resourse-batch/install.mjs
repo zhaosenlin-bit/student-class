@@ -236,6 +236,10 @@ for (const item of manifest.items) {
         }
       }
       makeWritable(dir);
+      /* 明确不要带进库的文件（例如版权不明的商业音乐）。 */
+      for (const rel of item.excludeFiles || []) {
+        fs.rmSync(path.join(dir, rel), { force: true });
+      }
       /* 入口页统一叫 index.html */
       const entryFrom = path.join(dir, item.entry);
       if (fs.existsSync(entryFrom)) {
