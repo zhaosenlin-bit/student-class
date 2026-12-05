@@ -57,6 +57,18 @@ export function createDownloadUI({ api, esc, product, main, modal, toast }) {
   const packable = p => p.canDownload !== false;
 
   /*
+   * 有没有手机版。
+   *
+   * 有的课件除了网页版，还挂着 Android / iOS 安装包。卡片上标一下，
+   * 详情页里给一个直接下载的按钮，手机用户不用先下电脑版压缩包。
+   */
+  const isMobileFile = f =>
+    /android|apk|ios|iphone|ipad|手机|平板/i.test(
+      `${f.platform || ''} ${f.label || ''} ${f.name || ''} ${f.note || ''}`
+    );
+  const mobileFilesOf = p => (Array.isArray(p.files) ? p.files : []).filter(isMobileFile);
+
+  /*
    * 卡片与详情页上的那行小字。
    *
    * 课件写的是版本，工具与源码写的是形态——「客户端」「源码包」比
@@ -153,12 +165,19 @@ export function createDownloadUI({ api, esc, product, main, modal, toast }) {
      * 课件可下载，就给一个通往详情页的入口——那里列着各个版本。
      */
     const hasFiles = Array.isArray(p.files) && p.files.length > 0;
+    const mobiles = mobileFilesOf(p);
     const take = packable(p)
       ? `<button class="button secondary wide" data-download-action="download" data-id="${esc(p.id)}">↓ 下载</button>`
       : `<a class="button secondary wide" href="#course/${esc(p.id)}">${
           hasFiles ? '↓ 查看下载' : p.repo ? '↗ 查看源码' : '查看介绍'
         }</a>`;
-    return `<article class="product-card download-resource"><a class="cover" href="#course/${esc(p.id)}"><img src="${esc(p.cover)}" alt="${esc(p.title)}课件画面" loading="lazy" decoding="async" width="720" height="405"><span class="cover-badge">${esc(badgeLabel(p))}</span></a><div class="card-body"><div class="card-meta"><span>${esc((p.stages || []).join(' · '))}</span></div><a class="card-title" href="#course/${esc(p.id)}"><h3>${esc(p.title)}</h3></a><p class="card-description">${plain(p.description)}</p><div class="download-card-actions"><button class="button wide" data-lq-preview-start="${esc(p.id)}">▶ 在线预览</button>${take}</div></div></article>`;
+    const mobileBadge = mobiles.length
+      ? `<span class="cover-badge cover-badge-mobile">含手机版</span>`
+      : '';
+    const mobileHint = mobiles.length
+      ? `<a class="download-mobile-hint" href="#course/${esc(p.id)}">手机版 · 去详情下载</a>`
+      : '';
+    return `<article class="product-card download-resource"><a class="cover" href="#course/${esc(p.id)}"><img src="${esc(p.cover)}" alt="${esc(p.title)}课件画面" loading="lazy" decoding="async" width="720" height="405"><span class="cover-badge">${esc(badgeLabel(p))}</span>${mobileBadge}</a><div class="card-body"><div class="card-meta"><span>${esc((p.stages || []).join(' · '))}</span></div><a class="card-title" href="#course/${esc(p.id)}"><h3>${esc(p.title)}</h3></a><p class="card-description">${plain(p.description)}</p><div class="download-card-actions"><button class="button wide" data-lq-preview-start="${esc(p.id)}">▶ 在线预览</button>${take}${mobileHint}</div></div></article>`;
   }
 
   /*
@@ -215,6 +234,7 @@ export function createDownloadUI({ api, esc, product, main, modal, toast }) {
      * 文件列表的按钮，比给一个按不动的下载按钮诚实。
      */
     const files = p.files || [];
+    const mobiles = mobileFilesOf(p);
     const actions = packable(p)
       ? `<button class="button wide" data-lq-preview="${esc(p.id)}">▶ 在线预览</button><button class="button secondary wide" data-download-action="download" data-id="${esc(p.id)}">↓ 下载课件</button>`
       : `<button class="button wide" data-lq-preview="${esc(p.id)}">▶ 在线预览</button>${
@@ -224,6 +244,19 @@ export function createDownloadUI({ api, esc, product, main, modal, toast }) {
               ? `<a class="button secondary wide" href="${esc(p.repo.url)}" target="_blank" rel="noopener">↗ 打开源码仓库</a>`
               : ''
         }`;
+    /*
+     * 手机版放在右侧面板最显眼的位置，不用滚到页面底部去找。
+     */
+    const mobileBlock = mobiles.length
+      ? `<div class="download-mobile"><h3>手机版</h3>${mobiles
+          .map(
+            f =>
+              `<a class="button small" href="./${esc(f.path)}" download>↓ ${esc(f.label)}${
+                f.platform ? ` · ${esc(f.platform)}` : ''
+              }</a>`
+          )
+          .join('')}<p>手机上装好就能用；电脑版在上面的「下载课件」里。</p></div>`
+      : '';
     const lead = lede
       ? `<div class="download-lede" data-lq-lede><div class="download-lede-text" data-lq-lede-text>${richText(lede)}</div><button type="button" class="download-lede-more" data-lq-lede-toggle aria-expanded="false">展开简介</button></div>`
       : '';
@@ -239,7 +272,7 @@ export function createDownloadUI({ api, esc, product, main, modal, toast }) {
           files
         )}</section>`
       : '';
-    main().innerHTML = `<article class="download-detail"><a class="intro-back" href="#catalog">← 课件库</a><header><p class="eyebrow">${esc((p.stages || []).join(' · '))} / ${esc(p.subject)}</p><h1>${esc(p.title)}</h1><p class="download-byline">${byline}</p>${lead}</header><div class="download-overview"><figure class="download-cover"><img class="download-cover-image" src="${esc(p.cover)}" alt="${esc(p.title)}课件画面" fetchpriority="high" width="1280" height="720"><div class="lq-preview" data-lq-preview-host hidden></div></figure><aside class="download-panel"><span class="download-chip">${esc(badgeLabel(p))}</span>${actions}</aside></div><section class="download-content" id="course-content"><h2>教学内容</h2><div class="course-modules">${modules}</div></section>${fileSection}${repoBlock(
+    main().innerHTML = `<article class="download-detail"><a class="intro-back" href="#catalog">← 课件库</a><header><p class="eyebrow">${esc((p.stages || []).join(' · '))} / ${esc(p.subject)}</p><h1>${esc(p.title)}</h1><p class="download-byline">${byline}</p>${lead}</header><div class="download-overview"><figure class="download-cover"><img class="download-cover-image" src="${esc(p.cover)}" alt="${esc(p.title)}课件画面" fetchpriority="high" width="1280" height="720"><div class="lq-preview" data-lq-preview-host hidden></div></figure><aside class="download-panel"><span class="download-chip">${esc(badgeLabel(p))}</span>${actions}${mobileBlock}</aside></div><section class="download-content" id="course-content"><h2>教学内容</h2><div class="course-modules">${modules}</div></section>${fileSection}${repoBlock(
       p.repo
     )}</article>`;
   }

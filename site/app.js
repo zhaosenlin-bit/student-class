@@ -1,4 +1,4 @@
-import {createDownloadUI,matchesDownloadEdition,validDownloadEdition} from './download-store.js?v=lq-202612041530';
+import {createDownloadUI,matchesDownloadEdition,validDownloadEdition} from './download-store.js?v=lq-202612051200';
 import {createCourseTools,pptMarkup} from './course-tools.js?v=lq-202611240230';
 const promotionNow=()=>Date.now();const syncPromotionClock=()=>{};const startPromotionCountdowns=()=>{};
 import {browseCatalog,courseAuthors,isTeacherCourse,matchesOrigin} from './catalog-browse.js?v=delivery-parity-20261023.1';
@@ -198,7 +198,7 @@ function downloadGalleryFilters(){
   ].filter(Boolean).join(' · ');
   const summaryText=chosen||'全部学段 · 全部学科';
   const open=window.lqFiltersOpen===true;
-  return `<section class="download-gallery-filters" data-collapsed="${open?'false':'true'}"><div class="download-gallery-toolbar"><label class="download-gallery-search"><span aria-hidden="true">⌕</span><input class="search" id="search" type="search" placeholder="搜索课件或知识点" aria-label="搜索课件或知识点" value="${esc(search)}"></label><button type="button" class="download-gallery-filters-toggle" data-lq-fold-toggle aria-expanded="${open?'true':'false'}"><span>筛选</span><small>${esc(summaryText)}</small></button><label class="download-sort">排序 <select id="course-sort" aria-label="课件排序"><option value="default" ${sortBy==='default'?'selected':''}>${search.trim()?'相关度':'目录顺序'}</option><option value="newest" ${sortBy==='newest'?'selected':''}>最近更新</option></select></label></div><div class="download-gallery-controls"><div class="download-stage-tabs" role="group" aria-label="按学段筛选">${stages.map(s=>`<button type="button" data-action="stage" data-value="${s}" aria-pressed="${stage===s}">${s==='全部'?'全部学段':s}</button>`).join('')}</div><div class="download-subject-options" role="group" aria-label="按学科筛选">${chip('全部')}${common.map(chip).join('')}</div>${extra.length?`<details class="download-subject-more" ${subjectsOpen?'open':''}><summary><span>更多学科</span><small>${extra.length}</small></summary><div class="download-subject-options" role="group" aria-label="更多学科筛选">${extra.map(chip).join('')}</div></details>`:''}</div></section>`;
+  return `<section class="download-gallery-filters"><div class="download-gallery-toolbar"><label class="download-gallery-search"><span aria-hidden="true">⌕</span><input class="search" id="search" type="search" placeholder="搜索课件或知识点" aria-label="搜索课件或知识点" value="${esc(search)}"></label><div class="download-stage-tabs" role="group" aria-label="按学段筛选">${stages.map(s=>`<button type="button" data-action="stage" data-value="${s}" aria-pressed="${stage===s}">${s==='全部'?'全部学段':s}</button>`).join('')}</div><label class="download-sort">排序 <select id="course-sort" aria-label="课件排序"><option value="default" ${sortBy==='default'?'selected':''}>${search.trim()?'相关度':'目录顺序'}</option><option value="newest" ${sortBy==='newest'?'selected':''}>最近更新</option></select></label></div></section>`;
 }function curriculumChapters(){
  const fixed=(info.downloadMode&&editionFilter!=='standalone'?[]:info.curriculum?.chapters||[]).map(ch=>({...ch,subject:'物理',stage:'初中'}));
  let chapters=originFilter!=='教师课件'&&(stage==='全部'||stage==='初中')&&(filter==='全部'||filter==='物理')?[...fixed]:[];
@@ -212,8 +212,46 @@ function downloadGalleryFilters(){
  return chapters.concat([...derived.values()]);
 }
 function treeMarkup(){const chapters=curriculumChapters(),groups=new Map();for(const c of chapters){const key=`${c.subject} · ${c.domain}`;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(c);}
+
  return `<details class="curriculum-panel" ${matchMedia('(min-width:901px)').matches?'open':''}><summary class="curriculum-mobile-toggle"><span>章节目录</span><span aria-hidden="true">⌄</span></summary><div class="curriculum-body"><div class="curriculum-title"><h2>章节目录</h2><button class="text-button" data-action="clear-chapter">全部课件</button></div>${[...groups.entries()].map(([name,list],index)=>`<details class="curriculum-volume" ${(index===0||list.some(c=>c.id===chapterFilter))?'open':''}><summary>${esc(name)}</summary><div class="curriculum-chapters">${list.map(ch=>{const ids=[...new Set(ch.topics.flatMap(t=>t.courseIds||[]))];return `<button class="curriculum-chapter-button ${ch.id===chapterFilter?'selected':''}" data-action="chapter" data-value="${esc(ch.id)}" aria-pressed="${ch.id===chapterFilter}"><span>${esc(ch.title)}</span><small>${ids.length?ids.length:'暂无'}</small></button>`;}).join('')}</div></details>`).join('')||'<p class="subtle">本学科暂无章节目录。</p>'}</div></details>`;
 }
+const FEATURED=['game-fusion-all-in-one','game-ghost-tug-war','game-math-party','neon-bay-speed','morning-read-run','perler-master','game-truth-plane','game-term-king'];
+function categoryPanel(){
+  const pool=catalog.filter(p=>matchesOrigin(p,originFilter)&&(!authorFilter||String(p.creatorId)===authorFilter));
+  const poolStage=pool.filter(p=>stage==='全部'||p.stages?.includes(stage));
+  const countOf=s=>poolStage.filter(p=>lessonSubject(p)===s).length;
+  const specials=['课堂小游戏','班级管理','教学工具','开源项目'].filter(s=>countOf(s)>0);
+  const subjects=[...new Set(poolStage.map(lessonSubject).filter(s=>!specials.includes(s)))];
+  subjects.sort((a,b)=>countOf(b)-countOf(a)||a.localeCompare(b,'zh'));
+  const item=v=>'<button type="button" class="category-item '+(filter===v?'active':'')+'" data-action="filter" data-value="'+esc(v)+'" aria-pressed="'+(filter===v)+'"><span>'+(v==='全部'?'全部资源':esc(v))+'</span><small>'+(v==='全部'?poolStage.length:countOf(v))+'</small></button>';
+  return '<div class="category-head"><h2>分类</h2></div><div class="category-list">'+item('全部')+specials.map(item).join('')+(subjects.length?'<p class="category-label">学科</p>'+subjects.map(item).join(''):'')+'</div>';
+}
+function chapterChips(){
+  if(filter==='全部')return '';
+  const chapters=curriculumChapters();
+  if(!chapters.length)return '';
+  const idsOf=ch=>[...new Set(ch.topics.flatMap(t=>t.courseIds||[]))].length;
+  /* 只有一门课撑起来的「章节」不配占一个位置，除非它正被选中。 */
+  const useful=chapters.filter(ch=>idsOf(ch)>1||ch.id===chapterFilter);
+  if(!useful.length)return '';
+  const list=useful.slice(0,20);
+  const chip=(id,title,count,active)=>'<button type="button" class="chapter-chip '+(active?'active':'')+'" data-action="'+(id?'chapter':'clear-chapter')+'"'+(id?' data-value="'+esc(id)+'"':'')+' aria-pressed="'+active+'">'+esc(title)+'<small>'+count+'</small></button>';
+  return '<div class="chapter-chips" id="chapter-chips" role="group" aria-label="按章节筛选"><span class="chapter-chips-label">章节</span>'+chip('','全部章节','',!chapterFilter)+list.map(ch=>chip(ch.id,ch.title,idsOf(ch),ch.id===chapterFilter)).join('')+'</div>';
+}
+function syncChapterChips(){
+  document.querySelectorAll('#chapter-chips .chapter-chip').forEach(b=>{
+    const active=b.dataset.action==='clear-chapter'?!chapterFilter:b.dataset.value===chapterFilter;
+    b.classList.toggle('active',active);
+    b.setAttribute('aria-pressed',String(active));
+  });
+}
+function featuredStrip(){
+  if(filter!=='全部'||stage!=='全部'||search.trim()||chapterFilter)return '';
+  const items=FEATURED.map(id=>product(id)).filter(Boolean);
+  if(!items.length)return '';
+  return '<section class="featured-strip" aria-label="精选推荐"><div class="featured-heading"><div><h2>精选推荐</h2><p>好玩、耐用的课堂精选</p></div></div><div class="featured-row">'+items.map(p=>'<a class="featured-card" href="#course/'+esc(p.id)+'"><img src="'+esc(p.cover)+'" alt="'+esc(p.title)+'" loading="lazy" decoding="async"><span class="featured-text"><strong>'+esc(p.title)+'</strong><small>'+esc(p.tagline||p.subject)+'</small></span></a>').join('')+'</div></section>';
+}
+
 function renderTree(){
  const host=$('#curriculum');if(!host)return;
  const scroll=host.querySelector('.curriculum-body')?.scrollTop||0;
@@ -247,7 +285,7 @@ function works(){
  if(home){$('#main').replaceChildren();return;}
  if(info.downloadMode&&!teacher){
   $('#main').classList.add('download-gallery');
-  $('#main').innerHTML=`<section class="catalog-section download-gallery-section" id="course-catalog" aria-label="课件目录"><div class="download-gallery-heading"><h1>课件库</h1><span>${catalog.filter(p=>matchesOrigin(p,originFilter)).length} 份资源</span></div>${downloadUI.editionTabs(browseCatalog(catalog,{origin:originFilter,stage,subject:filter}),editionFilter)}${downloadGalleryFilters()}<div class="download-gallery-layout"><aside id="curriculum" aria-label="章节目录">${treeMarkup()}</aside><div class="catalog-products"><div class="catalog-result-row"><div class="result-count" id="result-count" aria-live="polite"></div><button class="text-button" id="catalog-reset" data-action="clear-filters" hidden>清除筛选</button></div><div class="grid" id="grid"></div></div></div></section>`;
+  $('#main').innerHTML=`<section class="catalog-section download-gallery-section" id="course-catalog" aria-label="课件目录"><div class="download-gallery-heading"><h1>课件库</h1><span>${catalog.filter(p=>matchesOrigin(p,originFilter)).length} 份资源</span></div>${downloadUI.editionTabs(browseCatalog(catalog,{origin:originFilter,stage,subject:filter}),editionFilter)}${downloadGalleryFilters()}<div class="download-gallery-layout"><aside class="category-panel" aria-label="分类导航">${categoryPanel()}</aside><div class="catalog-products">${featuredStrip()}${chapterChips()}<div class="catalog-result-row"><div class="result-count" id="result-count" aria-live="polite"></div><button class="text-button" id="catalog-reset" data-action="clear-filters" hidden>清除筛选</button></div><div class="grid" id="grid"></div></div></div></section>`;
   
   renderGrid();observeReveals();return;
  }
@@ -326,8 +364,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
 if(action==='browse-courses'){browseCourses();}else if(action==='origin-filter'){originFilter=value;authorFilter=chapterFilter='';if(!availableSubjects().includes(filter))filter='全部';const target=value==='教师课件'?'teachers':'catalog';if(location.hash==='#'+target)works();else location.hash=target;}else if(action==='author-filter'){authorFilter=String(value);originFilter='教师课件';stage=filter='全部';search=chapterFilter='';if(location.hash==='#teachers')works();else location.hash='teachers';}else if(action==='intro-section'){document.getElementById(value)?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'});}else if(action==='close')close();else if(action==='detail')detail(id);else if(action==='open-course')openCourse(id);
 else if(action==='stage'||action==='filter'){if(action==='stage'){stage=value;filter='全部';}else filter=value;chapterFilter='';works();}
 else if(action==='download-edition'){editionFilter=validDownloadEdition(value);chapterFilter='';works();}
-else if(action==='chapter'){chapterFilter=value;renderTree();renderGrid();if(matchMedia('(max-width:900px)').matches)$('#curriculum details').open=false;$('.catalog-products')?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'});}
-else if(action==='clear-chapter'){chapterFilter='';renderTree();renderGrid();}
+else if(action==='chapter'){chapterFilter=value;syncChapterChips();renderGrid();$('.catalog-products')?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'});}
+else if(action==='clear-chapter'){chapterFilter='';syncChapterChips();renderGrid();}
 else if(action==='catalog-more'){gridShown+=GRID_BATCH;renderGrid(false);}
 else if(action==='clear-filters'){stage=filter='全部';originFilter=activePage==='teachers'?'教师课件':'全部';search=chapterFilter=authorFilter='';works();}
 else if(action==='course-return'){close();await courseNavigation.returnTo(currentLesson||id,!!currentLesson);}
