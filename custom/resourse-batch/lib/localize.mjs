@@ -51,6 +51,9 @@ const FALLBACK = {
   'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/PointerLockControls.js': [
     'https://unpkg.com/three@0.128.0/examples/js/controls/PointerLockControls.js',
   ],
+  'https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js': [
+    'https://unpkg.com/xlsx/dist/xlsx.full.min.js',
+  ],
 };
 
 /*
