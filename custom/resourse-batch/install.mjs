@@ -62,7 +62,22 @@ const copyTree = (from, to) => {
     const src = path.join(from, it.name);
     const dst = path.join(to, it.name);
     if (it.isDirectory()) copyTree(src, dst);
-    else fs.copyFileSync(src, dst);
+    else {
+      fs.copyFileSync(src, dst);
+      /* 微信收到的文件常带只读属性，复制过来会写不进去。 */
+      try { fs.chmodSync(dst, 0o666); } catch {}
+    }
+  }
+};
+
+/* 把整棵目录里的文件都改成可写，后面改写页面时不会再撞上只读。 */
+const makeWritable = dir => {
+  for (const it of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, it.name);
+    if (it.isDirectory()) makeWritable(p);
+    else {
+      try { fs.chmodSync(p, 0o666); } catch {}
+    }
   }
 };
 
@@ -215,8 +230,12 @@ for (const item of manifest.items) {
         const to = path.join(dir, name);
         fs.mkdirSync(path.dirname(to), { recursive: true });
         if (fs.statSync(from).isDirectory()) copyTree(from, to);
-        else fs.copyFileSync(from, to);
+        else {
+          fs.copyFileSync(from, to);
+          try { fs.chmodSync(to, 0o666); } catch {}
+        }
       }
+      makeWritable(dir);
       /* 入口页统一叫 index.html */
       const entryFrom = path.join(dir, item.entry);
       if (fs.existsSync(entryFrom)) {

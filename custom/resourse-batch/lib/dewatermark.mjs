@@ -137,6 +137,25 @@ const REPLACE = {
     ['通用排位系统 | 制作：抖音@李翔在湘西', '通用排位系统 | 希沃白板版'],
     ['console.log("版权所有 © 抖音@李翔在湘西 - 学习三角洲");', ''],
   ],
+  'game-fusion-all-in-one': [
+    ['<title>融合大作战 2.0</title>', '<title>融合大作战 3.0 · 全学科完整版</title>'],
+    [
+      '<div class="vip vonly"><b class="vb">VIP完整版 2.0</b><div class="vt">此版本为VIP完整版本，初始版本已在抖音粉丝群分享为免费，其余都是盗版请注意识别！<br><span>作者微信：lxzxx8</span></div></div>',
+      '',
+    ],
+    [
+      '<div class="vipline vonly">此版本为VIP完整版本，初始版本已在抖音粉丝群分享为免费，其余都是盗版请注意识别！作者微信：lxzxx8</div><div class="vipline fonly">免费体验版 · VIP 完整版（语数英各 50 关 + 黑夜草坪 30 关 + 剧情全集 + 自己出题 + 全部 PK 题库）请联系作者微信：lxzxx8</div>',
+      '<div class="vipline">完整版包含：语数英各 50 关 + 黑夜草坪 30 关 + 剧情全集 + 自己出题 + 全部 PK 题库</div>',
+    ],
+    [
+      '<div class="vip fonly"><b class="vb free">免费体验版</b><div class="vt">免费体验版：剧情第 1 集 + 语数英各 30 关 + 黑夜草坪 15 关 + 双人 PK。VIP 完整版：语数英各 50 关、黑夜草坪 30 关、剧情每周更新、自己出题！<br><span>VIP 完整版请联系作者微信：lxzxx8</span></div></div>',
+      '<div class="vip"><b class="vb free">完整版</b><div class="vt">完整版：语数英各 50 关、黑夜草坪 30 关、剧情全集、自己出题、全部 PK 题库。</div></div>',
+    ],
+    [
+      '<div class="vipline">\\u6B64\\u7248\\u672C\\u4E3A\\u514D\\u8D39\\u4F53\\u9A8C\\u7248\\uFF0C\\u5DF2\\u5728\\u6296\\u97F3\\u7C89\\u4E1D\\u7FA4\\u514D\\u8D39\\u5206\\u4EAB\\u3002VIP \\u5B8C\\u6574\\u7248\\u8BF7\\u8054\\u7CFB\\u4F5C\\u8005\\uFF1A\\u5FAE\\u4FE1 lxzxx8</div>',
+      '<div class="vipline">完整版包含：语数英各 50 关 + 黑夜草坪 30 关 + 剧情全集 + 自己出题 + 全部 PK 题库</div>',
+    ],
+  ],
 };
 
 /* 正则形的，删掉整块。 */
