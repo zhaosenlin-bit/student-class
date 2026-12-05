@@ -48,6 +48,9 @@ const FALLBACK = {
   'https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js': [
     'https://unpkg.com/canvas-confetti@1.9.3/dist/confetti.browser.js',
   ],
+  'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/PointerLockControls.js': [
+    'https://unpkg.com/three@0.128.0/examples/js/controls/PointerLockControls.js',
+  ],
 };
 
 /*

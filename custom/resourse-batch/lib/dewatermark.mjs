@@ -31,6 +31,12 @@ const KILL_CSS = [
   '.hidden-copyright',
   '.全屏水印',
   '.底部防伪文本',
+  '#layer1-watermark',
+  '#layer2-watermark',
+  '#watermark-ui',
+  '#watermark-bg',
+  '.watermark-fixed',
+  '._security_watermark_layer',
 ]
   .map((sel) => `${sel}{display:none!important;visibility:hidden!important}`)
   .join('');
@@ -65,6 +71,12 @@ const REMOVE = {
   'game-math-party': [
     '<p class="credits">\n                制作者：抖音 @李翔在湘西\n            </p>',
   ],
+  'morning-read-unlock': [],
+  'morning-read-scratch': [],
+  'morning-read-scratch-local': [],
+  'neon-bay-speed': ['<p class="credit">抖音@李翔在湘西制作免费分享</p>'],
+  'screw-all-subjects': ['<div class="subtitle">抖音@李翔在湘西</div>'],
+  'paper-plane-karaoke': ['<div class="watermark-fixed">制作者抖音@李翔在湘西</div>'],
 };
 
 /* 只改一处字，不整段删。 */
@@ -95,6 +107,36 @@ const REPLACE = {
       '',
     ],
   ],
+  'screw-all-subjects': [
+    ['<title>趣味螺丝钉挑战 - 抖音@李翔在湘西</title>', '<title>趣味螺丝钉挑战（全科版）</title>'],
+  ],
+  'neon-bay-speed': [
+    [
+      'v.fillText("抖音@李翔在湘西制作免费分享",g.width/2,g.height/2,g.width-64);',
+      /* 这一段在逗号表达式里，留下 void 0 才不会把语法弄断。 */
+      'void 0;',
+    ],
+  ],
+  'perler-master': [
+    ["wCtx.fillText('@李翔在湘西', 50, 150);", ''],
+    [
+      '<div id="layer1-watermark">制作者抖音@李翔在湘西</div>',
+      '<div id="layer1-watermark"></div>',
+    ],
+  ],
+  'morning-read-run': [
+    [
+      '本产品为抖音作者@李翔在湘西制作和无偿分享，请勿贩卖，如果是购买而得，请直接举报和退款！',
+      '本产品为免费教学资源，欢迎在课堂上使用。',
+    ],
+  ],
+  'delta-forest': [
+    ['四则运算 | 制作：抖音@李翔在湘西', '四则运算 | 森林行动'],
+  ],
+  'delta-forest-seewo': [
+    ['通用排位系统 | 制作：抖音@李翔在湘西', '通用排位系统 | 希沃白板版'],
+    ['console.log("版权所有 © 抖音@李翔在湘西 - 学习三角洲");', ''],
+  ],
 };
 
 /* 正则形的，删掉整块。 */
@@ -104,6 +146,17 @@ const REMOVE_PATTERNS = {
     /<div class="watermark">[\s\S]*?<\/div>\s*/g,
     /<div class="hidden-copyright">[\s\S]*?<\/div>\s*/g,
   ],
+  'morning-read-unlock': [
+    /<div class="absolute bottom-6 right-8 z-50 pointer-events-none select-none">[\s\S]*?<\/div>\s*/g,
+  ],
+  'morning-read-scratch': [
+    /<div class="absolute bottom-6 right-8 z-50 pointer-events-none select-none">[\s\S]*?<\/div>\s*/g,
+  ],
+  'morning-read-scratch-local': [
+    /<div class="absolute bottom-6 right-8 z-50 pointer-events-none select-none">[\s\S]*?<\/div>\s*/g,
+  ],
+  /* 自习森林的水印由一段混淆脚本每 1.5 秒重建，整段拿掉。 */
+  'quiet-forest': [/\(function\(_0x1a2b3c\)\s*\{[\s\S]*?\}\)\(\);\s*(?=<\/script>)/g],
 };
 
 const walk = (dir, out = []) => {
