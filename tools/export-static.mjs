@@ -2156,7 +2156,7 @@ function copyShell() {
     let text = fs.readFileSync(indexFile, 'utf8');
     text = text.replace(
       /<script type="module" src="\.\/app\.js/,
-      '<script src="./lq-static.js"></script><script type="module" src="./app.js'
+      '<script src="./lq-static.js?v=lq-202612061000"></script><script type="module" src="./app.js'
     );
     fs.writeFileSync(indexFile, text);
   }

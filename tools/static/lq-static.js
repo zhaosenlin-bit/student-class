@@ -69,10 +69,15 @@
    * A work that talks to the page that holds it needs the same origin
    * as the page itself.  These are the ones that do.
    */
-  function sameOriginLesson(id) {
-    return /^(lq-|lab-physics-|lab-process-|lab-reaction-|lab-virtual-|lab-explore-|lab-course-|game-block-)/.test(
-      id
-    );
+  /*
+   * 静态库里每一门课件都是本地文件，和外壳同源。
+   *
+   * 以前只有少数几类课件给同源权限，其余放在无同源的沙箱里——
+   * 依赖 localStorage 保存进度的游戏在全屏打开时就会失效。这里统一
+   * 放行：文件都在同一个目录下，本来就没有跨站的风险。
+   */
+  function sameOriginLesson() {
+    return true;
   }
 
   function answer(url, init) {
