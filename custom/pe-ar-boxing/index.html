@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AR 像素拳击 · 课堂体感</title>
+<style>
+  :root{--bg:#07070c;--ink:#f4f1e8;--dim:#8b8aa0;--lime:#b8ff5a;--pink:#ff4fa3;--cyan:#4fe3ff;--gold:#ffd45a}
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;background:radial-gradient(circle at 50% 0%,#191427,#07070c 70%);color:var(--ink);
+    font:16px/1.6 "PingFang SC","Microsoft YaHei",monospace;overflow:hidden}
+  button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+  .app{height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px}
+  .frame{position:relative;width:min(100%,1280px);aspect-ratio:16/9;max-height:calc(100dvh - 32px);
+    border:2px solid #2b2640;border-radius:6px;overflow:hidden;background:#05050a;
+    box-shadow:0 0 0 4px #0d0b14,0 30px 80px #000a}
+  canvas{display:block;width:100%;height:100%;image-rendering:pixelated;cursor:crosshair}
+  .scan{position:absolute;inset:0;pointer-events:none;
+    background:repeating-linear-gradient(0deg,rgba(255,255,255,.035) 0 1px,transparent 1px 3px)}
+  .vignette{position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(circle,transparent 55%,rgba(0,0,0,.55) 100%)}
+  .topbar{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:10px;padding:10px 14px;
+    font-size:13px;color:var(--dim);pointer-events:none;z-index:3}
+  .topbar b{color:var(--lime);letter-spacing:.16em}
+  .topbar .spacer{flex:1}
+  .topbar .hint{font-size:11px;letter-spacing:.12em}
+  .screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;padding:28px;z-index:4;background:linear-gradient(180deg,#05050ae6,#0b0814f2)}
+  .screen.hide{display:none}
+  .screen .tag{font-size:11px;letter-spacing:.3em;color:var(--pink);margin-bottom:10px}
+  .screen h1{font-size:clamp(30px,5vw,58px);line-height:1.1;margin:0 0 8px;letter-spacing:.06em;
+    text-shadow:0 0 18px #ff4fa355,4px 4px 0 #2a1033}
+  .screen h1 span{color:var(--lime);text-shadow:0 0 18px #b8ff5a55,4px 4px 0 #1c2a10}
+  .screen p{max-width:640px;color:#b9b6c8;font-size:14px;line-height:1.9;margin:6px 0 18px}
+  .screen .buttons{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+  .btn{padding:12px 22px;border:2px solid #3a3352;background:#141020;border-radius:4px;font-weight:700;
+    letter-spacing:.06em;box-shadow:3px 3px 0 #000}
+  .btn.primary{border-color:var(--lime);background:var(--lime);color:#0c1405}
+  .btn.pink{border-color:var(--pink);color:#ffd9ea}
+  .btn:hover{filter:brightness(1.08)}
+  .btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #000}
+  .settings{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;margin-top:14px;font-size:12px;color:#8b8aa0}
+  .settings label{display:flex;align-items:center;gap:7px}
+  .settings input[type=range]{width:110px;accent-color:var(--lime)}
+  .settings select{background:#141020;color:var(--ink);border:1px solid #3a3352;padding:4px 8px;border-radius:3px}
+  .countdown{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:6;
+    font-size:120px;font-weight:900;color:var(--lime);text-shadow:0 0 40px #b8ff5a66;pointer-events:none;opacity:0;transition:opacity .15s}
+  .countdown.show{opacity:1}
+  .result{position:absolute;inset:0;display:none;align-items:center;justify-content:center;z-index:7;background:#05050aee}
+  .result.show{display:flex}
+  .result .card{text-align:center;padding:32px 40px;border:2px solid #3a3352;background:#0d0a16;box-shadow:6px 6px 0 #000}
+  .result h2{margin:0 0 8px;font-size:34px;color:var(--gold);letter-spacing:.1em}
+  .result .score{font-size:64px;font-weight:900;color:var(--lime);line-height:1}
+  .result .sub{color:#8b8aa0;font-size:13px;margin:8px 0 18px}
+  @media(max-width:700px){
+    .app{padding:0}
+    .frame{width:100%;max-height:100dvh;height:100dvh;aspect-ratio:auto;border:0;border-radius:0}
+    .screen h1{font-size:34px}
+    .screen p{font-size:13px}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="frame" id="frame">
+    <canvas id="game" width="1280" height="720"></canvas>
+    <div class="scan"></div>
+    <div class="vignette"></div>
+
+    <div class="topbar">
+      <b>AR PIXEL BOXING</b>
+      <span class="hint">课堂体感 · 三路出拳</span>
+      <span class="spacer"></span>
+      <span class="hint" id="fpsHint">CAMERA OFF</span>
+    </div>
+
+    <div class="screen" id="startScreen">
+      <div class="tag">CLASSROOM MOTION GAME</div>
+      <h1>AR 像素<span>拳击</span></h1>
+      <p>全班站成一排，摄像头看住三个出拳位。屏幕上落下像素拳靶，把手伸向对应位置就能出拳。<br>不需要手柄，也不需要装插件。</p>
+      <div class="buttons">
+        <button class="btn primary" id="startCam">打开摄像头开始</button>
+        <button class="btn" id="startDemo">先看演示</button>
+      </div>
+      <div class="settings">
+        <label>时长
+          <select id="duration"><option value="60">60 秒</option><option value="90" selected>90 秒</option><option value="120">120 秒</option></select>
+        </label>
+        <label>灵敏度
+          <input type="range" id="sensitivity" min="1" max="10" value="5">
+        </label>
+      </div>
+      <p style="font-size:11px;color:#6f6b82;margin-top:16px">摄像头画面只在本机处理，不上传、不保存。</p>
+    </div>
+
+    <div class="countdown" id="countdown"></div>
+    <div class="result" id="result">
+      <div class="card">
+        <h2 id="resultTitle">回合结束</h2>
+        <div class="score" id="resultScore">0</div>
+        <div class="sub" id="resultSub"></div>
+        <div class="buttons">
+          <button class="btn primary" id="againBtn">再来一局</button>
+          <button class="btn" id="backBtn">返回首页</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const startScreen = document.getElementById('startScreen');
+const countdownEl = document.getElementById('countdown');
+const resultEl = document.getElementById('result');
+const fpsHint = document.getElementById('fpsHint');
+const W = 1280, H = 720;
+const LANES = [W*0.22, W*0.5, W*0.78];
+const LANE_NAMES = ['左', '中', '右'];
+
+let mode = 'idle';           // idle | demo | camera
+let running = false;
+let video = null, videoReady = false;
+let motionCanvas, motionCtx, prevFrame = null;
+let motion = [0,0,0];
+let punchFlash = [0,0,0];
+let targets = [];
+let particles = [];
+let score = 0, combo = 0, bestCombo = 0, hp = 3;
+let timeLeft = 90;
+let spawnTimer = 0;
+let shake = 0;
+let audio = null, muted = false;
+let lastTime = 0;
+let roundActive = false;
+let sensitivity = 5;
+let resultTimer = 0;
+
+const rnd = (a,b)=>a+Math.random()*(b-a);
+const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+
+function initAudio(){
+  if(audio) return;
+  try{
+    const AC = window.AudioContext || window.webkitAudioContext;
+    audio = new AC();
+  }catch(e){ audio = null; }
+}
+function beep(freq, dur=0.08, type='square', vol=0.05){
+  if(!audio || muted) return;
+  const o = audio.createOscillator(), g = audio.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.value = vol;
+  g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + dur);
+  o.connect(g); g.connect(audio.destination);
+  o.start(); o.stop(audio.currentTime + dur);
+}
+
+function pixelText(text, x, y, size, color, align='left'){
+  ctx.save();
+  ctx.font = `900 ${size}px "Courier New",monospace`;
+  ctx.textAlign = align;
+  ctx.fillStyle = '#000';
+  ctx.fillText(text, x+4, y+4);
+  ctx.fillStyle = color;
+  ctx.fillText(text, x, y);
+  ctx.restore();
+}
+
+async function startCamera(){
+  initAudio();
+  try{
+    if(video && video.srcObject) video.srcObject.getTracks().forEach(t=>t.stop());
+    video = document.createElement('video');
+    video.playsInline = true; video.muted = true; video.autoplay = true;
+    const stream = await navigator.mediaDevices.getUserMedia({ video:{ width:640, height:480, facingMode:'user' }, audio:false });
+    video.srcObject = stream;
+    await video.play();
+    videoReady = true;
+    mode = 'camera';
+    motionCanvas = document.createElement('canvas');
+    motionCanvas.width = 80; motionCanvas.height = 60;
+    motionCtx = motionCanvas.getContext('2d', { willReadFrequently:true });
+    prevFrame = null;
+    fpsHint.textContent = 'CAMERA LIVE';
+    fpsHint.style.color = '#b8ff5a';
+    startRound();
+  }catch(e){
+    fpsHint.textContent = 'CAMERA BLOCKED';
+    fpsHint.style.color = '#ff4fa3';
+    alert('没有拿到摄像头权限。可以改用「先看演示」，用鼠标或触摸出拳。');
+  }
+}
+
+function startDemo(){
+  initAudio();
+  mode = 'demo';
+  fpsHint.textContent = 'DEMO MODE';
+  fpsHint.style.color = '#4fe3ff';
+  startRound();
+}
+
+function startRound(){
+  score = 0; combo = 0; bestCombo = 0; hp = 3;
+  targets = []; particles = []; motion = [0,0,0]; punchFlash = [0,0,0];
+  timeLeft = Number(document.getElementById('duration').value);
+  sensitivity = Number(document.getElementById('sensitivity').value);
+  spawnTimer = 0.6; shake = 0; resultEl.classList.remove('show');
+  startScreen.classList.add('hide');
+  countdownEl.classList.add('show');
+  let n = 3;
+  countdownEl.textContent = n;
+  beep(520, .12, 'square');
+  const timer = setInterval(()=>{
+    n--;
+    if(n > 0){ countdownEl.textContent = n; beep(520, .12, 'square'); }
+    else if(n === 0){ countdownEl.textContent = '开始'; beep(880, .18, 'square'); }
+    else {
+      clearInterval(timer);
+      countdownEl.classList.remove('show');
+      running = true; roundActive = true; lastTime = 0;
+      requestAnimationFrame(loop);
+    }
+  }, 650);
+}
+
+function spawnTarget(){
+  const lane = Math.floor(Math.random()*3);
+  targets.push({ lane, y:-40, speed:rnd(95,145), wobble:rnd(0,6.28), hit:false });
+}
+
+function punch(lane){
+  if(!running) return;
+  punchFlash[lane] = 1;
+  let best = null;
+  for(const t of targets){
+    if(t.hit || t.lane !== lane) continue;
+    if(t.y < 120 || t.y > H-90) continue;
+    if(!best || t.y > best.y) best = t;
+  }
+  if(best){
+    best.hit = true;
+    combo++; bestCombo = Math.max(bestCombo, combo);
+    const pts = 100 + (combo-1)*20;
+    score += pts;
+    beep(880 + Math.min(combo,8)*60, .07, 'square');
+    burst(LANES[lane], best.y, '#b8ff5a');
+    shake = Math.min(14, 6 + combo);
+  } else {
+    combo = 0;
+    beep(160, .1, 'sawtooth', .03);
+    burst(LANES[lane], H-120, '#ff4fa3', 6);
+  }
+}
+
+function burst(x, y, color, n=18){
+  for(let i=0;i<n;i++){
+    particles.push({
+      x, y, vx:rnd(-220,220), vy:rnd(-260,40),
+      life:rnd(.35,.7), max:.7, color, size:rnd(3,8)
+    });
+  }
+}
+
+function sampleMotion(){
+  if(mode !== 'camera' || !videoReady) return;
+  motionCtx.save();
+  motionCtx.translate(80,0); motionCtx.scale(-1,1);
+  motionCtx.drawImage(video, 0, 0, 80, 60);
+  motionCtx.restore();
+  const frame = motionCtx.getImageData(0,0,80,60).data;
+  const laneEnergy = [0,0,0];
+  if(prevFrame){
+    for(let y=0;y<60;y++){
+      for(let x=0;x<80;x++){
+        const i = (y*80+x)*4;
+        const d = Math.abs(frame[i]-prevFrame[i]) + Math.abs(frame[i+1]-prevFrame[i+1]) + Math.abs(frame[i+2]-prevFrame[i+2]);
+        if(d > 60){
+          const lane = x < 26 ? 0 : x < 54 ? 1 : 2;
+          laneEnergy[lane] += d;
+        }
+      }
+    }
+  }
+  prevFrame = new Uint8ClampedArray(frame);
+  const threshold = 140000 / sensitivity;
+  for(let i=0;i<3;i++){
+    const e = laneEnergy[i] / 300000;
+    motion[i] = motion[i]*0.55 + e*0.45;
+    if(motion[i] > threshold/300000 && punchFlash[i] <= 0.05) punch(i);
+  }
+}
+
+function update(dt){
+  if(!running) return;
+  timeLeft -= dt;
+  if(timeLeft <= 0){ endRound(); return; }
+  sampleMotion();
+  spawnTimer -= dt;
+  if(spawnTimer <= 0){
+    spawnTarget();
+    const progress = 1 - timeLeft / Number(document.getElementById('duration').value);
+    spawnTimer = Math.max(0.55, 1.15 - progress*0.5);
+  }
+  for(const t of targets){
+    if(t.hit) continue;
+    t.y += t.speed * dt;
+    if(t.y > H-60){
+      t.hit = true; t.missed = true;
+      hp--; combo = 0; shake = 12;
+      beep(120, .2, 'sawtooth', .05);
+      if(hp <= 0){ endRound(); return; }
+    }
+  }
+  targets = targets.filter(t => !(t.hit && (t.missed || t.y > H+80)) && t.y < H+120);
+  for(const p of particles){
+    p.life -= dt; p.vy += 620*dt; p.x += p.vx*dt; p.y += p.vy*dt;
+  }
+  particles = particles.filter(p=>p.life>0);
+  for(let i=0;i<3;i++){
+    motion[i] = Math.max(0, motion[i] - dt*1.6);
+    punchFlash[i] = Math.max(0, punchFlash[i] - dt*3.2);
+  }
+  shake = Math.max(0, shake - dt*26);
+}
+
+function drawCamera(){
+  ctx.fillStyle = '#05050a'; ctx.fillRect(0,0,W,H);
+  if(mode === 'camera' && videoReady){
+    ctx.save();
+    ctx.globalAlpha = .42;
+    ctx.translate(W,0); ctx.scale(-1,1);
+    ctx.drawImage(video, 0, 0, W, H);
+    ctx.restore();
+    ctx.fillStyle = 'rgba(7,7,12,.35)'; ctx.fillRect(0,0,W,H);
+  } else {
+    const g = ctx.createRadialGradient(W/2,H*.4,50,W/2,H*.4,W*.6);
+    g.addColorStop(0,'#191427'); g.addColorStop(1,'#07070c');
+    ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+  }
+  ctx.strokeStyle = 'rgba(79,227,255,.12)'; ctx.lineWidth = 1;
+  for(let x=0;x<W;x+=64){ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+  for(let y=0;y<H;y+=64){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+}
+
+function drawHud(){
+  pixelText('SCORE', 34, 60, 18, '#8b8aa0');
+  pixelText(String(score).padStart(6,'0'), 34, 108, 44, '#ffd45a');
+  pixelText('COMBO', 34, 150, 16, '#8b8aa0');
+  pixelText('x'+combo, 34, 186, 30, combo>0 ? '#b8ff5a' : '#5b5870');
+  pixelText('TIME', W-40, 60, 18, '#8b8aa0', 'right');
+  pixelText(Math.ceil(timeLeft)+'s', W-40, 108, 44, timeLeft < 15 ? '#ff4fa3' : '#4fe3ff', 'right');
+  for(let i=0;i<3;i++){
+    ctx.fillStyle = i < hp ? '#ff4fa3' : '#2a2740';
+    ctx.fillRect(W-40-(2-i)*34, 130, 26, 26);
+    ctx.strokeStyle = '#000'; ctx.strokeRect(W-40-(2-i)*34, 130, 26, 26);
+  }
+  for(let i=0;i<3;i++){
+    const x = LANES[i];
+    const energy = Math.min(1, motion[i]*1.8);
+    const baseY = H-70;
+    ctx.fillStyle = '#0c0a14'; ctx.fillRect(x-70, baseY, 140, 18);
+    ctx.fillStyle = ['#ff4fa3','#4fe3ff','#b8ff5a'][i];
+    ctx.fillRect(x-70, baseY, 140*energy, 18);
+    ctx.strokeStyle = '#3a3352'; ctx.strokeRect(x-70, baseY, 140, 18);
+    pixelText(LANE_NAMES[i], x, baseY+52, 22, '#8b8aa0', 'center');
+    if(punchFlash[i] > 0){
+      ctx.globalAlpha = punchFlash[i];
+      ctx.strokeStyle = '#b8ff5a'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.arc(x, H-105, 62 + (1-punchFlash[i])*40, 0, Math.PI*2); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+  }
+}
+
+function drawTargets(){
+  for(const t of targets){
+    if(t.hit) continue;
+    const x = LANES[t.lane] + Math.sin((t.y+t.wobble)*0.02)*20;
+    const y = t.y;
+    const r = 38;
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.fillStyle = '#1a1230'; ctx.fillRect(-r,-r,r*2,r*2);
+    ctx.strokeStyle = ['#ff4fa3','#4fe3ff','#b8ff5a'][t.lane]; ctx.lineWidth = 4;
+    ctx.strokeRect(-r,-r,r*2,r*2);
+    ctx.fillStyle = '#ffd45a';
+    ctx.fillRect(-r+10,-14,24,28);
+    ctx.fillRect(-r+42,-14,24,28);
+    ctx.fillStyle = '#1a1230';
+    ctx.fillRect(-r+16,-6,12,12);
+    ctx.fillRect(-r+48,-6,12,12);
+    ctx.strokeStyle = '#ff4fa3'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(-18,18); ctx.lineTo(18,18); ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function drawParticles(){
+  for(const p of particles){
+    ctx.globalAlpha = Math.max(0, p.life / p.max);
+    ctx.fillStyle = p.color;
+    ctx.fillRect(p.x, p.y, p.size, p.size);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function draw(){
+  ctx.save();
+  if(shake > 0) ctx.translate(rnd(-shake,shake), rnd(-shake,shake));
+  drawCamera();
+  drawTargets();
+  drawParticles();
+  drawHud();
+  if(combo >= 3){
+    pixelText('COMBO x'+combo, W/2, 120, 46, '#b8ff5a', 'center');
+  }
+  ctx.restore();
+}
+
+function loop(ts){
+  if(!running) return;
+  if(!lastTime) lastTime = ts;
+  const dt = Math.min(0.05, (ts-lastTime)/1000);
+  lastTime = ts;
+  update(dt);
+  draw();
+  if(running) requestAnimationFrame(loop);
+}
+
+function endRound(){
+  if(!roundActive) return;
+  running = false; roundActive = false;
+  document.getElementById('resultTitle').textContent = hp <= 0 ? '防守失败' : '回合结束';
+  document.getElementById('resultScore').textContent = score;
+  document.getElementById('resultSub').textContent = `最高连击 x${bestCombo} · 剩余生命 ${Math.max(0,hp)} · 用时 ${Math.round(Number(document.getElementById('duration').value)-Math.max(0,timeLeft))} 秒`;
+  resultEl.classList.add('show');
+  beep(hp<=0?180:1040, .4, 'square', .06);
+}
+
+function resetToMenu(){
+  running = false; roundActive = false;
+  resultEl.classList.remove('show');
+  startScreen.classList.remove('hide');
+  if(mode === 'camera'){
+    try{ video && video.srcObject && video.srcObject.getTracks().forEach(t=>t.stop()); }catch(e){}
+    videoReady = false;
+    mode = 'idle';
+  }
+  fpsHint.textContent = mode === 'camera' ? 'CAMERA LIVE' : 'CAMERA OFF';
+  fpsHint.style.color = '#8b8aa0';
+}
+
+document.getElementById('startCam').onclick = startCamera;
+document.getElementById('startDemo').onclick = startDemo;
+document.getElementById('againBtn').onclick = ()=>{
+  if(mode === 'camera') startRound(); else startDemo();
+};
+document.getElementById('backBtn').onclick = resetToMenu;
+
+canvas.addEventListener('pointerdown', e=>{
+  if(!running) return;
+  const rect = canvas.getBoundingClientRect();
+  const x = (e.clientX - rect.left) / rect.width * W;
+  const lane = x < W/3 ? 0 : x < W*2/3 ? 1 : 2;
+  punch(lane);
+});
+
+drawCamera();
+drawHud();
+</script>
+</body>
+</html>
