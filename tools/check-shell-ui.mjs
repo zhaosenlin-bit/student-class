@@ -65,6 +65,15 @@ note('目录出卡片', cards > 10, `${cards} 张`);
 const title = await evalIn("document.title");
 note('页面标题', /乐启享/.test(title || ''), title);
 
+/* The library may live below a folder such as /leqixiang/.  Root-relative
+   files would then be requested from the domain root and disappear. */
+const rootRelative = await evalIn(`
+  [...document.querySelectorAll('script[src],link[href],img[src]')]
+    .map((element) => element.getAttribute('src') || element.getAttribute('href'))
+    .filter((value) => value && value.startsWith('/') && !value.startsWith('//'))
+`);
+note('子目录路径', rootRelative.length === 0, rootRelative.slice(0, 3).join(' | '));
+
 /* The list of chapters on the left narrows the grid down. */
 const beforeChapter = await evalIn("document.querySelectorAll('.product-card').length");
 await evalIn("document.querySelectorAll('[data-action=\"chapter\"]')[2]?.click(),1");
