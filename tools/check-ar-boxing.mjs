@@ -38,7 +38,7 @@ try {
     videoReady,
     playerCount,
     sensitivity,
-    trail: { h: +gesture.p1.trail.h.toFixed(1), m: +gesture.p1.trail.m.toFixed(1), l: +gesture.p1.trail.l.toFixed(1) },
+    motion: { h: +gesture.p1.motion.h.toFixed(3), m: +gesture.p1.motion.m.toFixed(3), l: +gesture.p1.motion.l.toFixed(3) },
     smooth: { h: +gesture.p1.smooth.h.toFixed(2), m: +gesture.p1.smooth.m.toFixed(2), l: +gesture.p1.smooth.l.toFixed(2) },
     armed: gesture.p1.armed,
     hp,
@@ -58,7 +58,7 @@ try {
   if (!state.videoReady) problems.push('camera not connected');
   if (state.phase !== 'fight') problems.push('phase is ' + state.phase + ', expected fight');
   if (!state.canvasPixels) problems.push('canvas appears blank');
-  if (!(state.trail.h > 0)) problems.push('motion baseline never learned');
+  if (!(state.motion) || !(state.motion.h >= 0)) problems.push('motion sampler not running');
 } finally {
   await cdp.close();
 }

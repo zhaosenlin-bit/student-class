@@ -86,7 +86,7 @@
         <button class="btn pink" id="startDemo">单人键盘演示</button>
       </div>
       <p id="camStatus" style="font-size:12px;color:#8b8aa0;margin:10px 0 0">摄像头：未连接</p>
-      <p style="font-size:10px;color:#4f4b60;margin:4px 0 0">版本 2026-12-06-c · 若界面看不到这个标记，请按 Ctrl+F5 刷新</p>
+      <p style="font-size:10px;color:#4f4b60;margin:4px 0 0">版本 2026-12-06-d · 若界面看不到这个标记，请按 Ctrl+F5 刷新</p>
       <p style="font-size:11px;color:#6f6b82;margin:6px 0 0">画面里的虚线框就是识别区域：手在上框是出拳，中框是重拳，下框是踢腿，全身一起发力是技能。</p>
       <div class="settings">
         <label>回合时长
@@ -200,6 +200,7 @@ function makeGestureState(){
     armed:true, lock:0, frames:0, weakFrames:0, fullFrames:0, peak:0, rearmFrames:0,
     idleTime:0, sinceAttack:0, last:'idle', pending:null, flash:0,
     trail:{h:0,m:0,l:0}, score:{h:0,m:0,l:0}, smooth:{h:0,m:0,l:0}, onset:{h:0,m:0,l:0},
+    motion:{h:0,m:0,l:0},
     strength:{h:0,m:0,l:0},
     strong:{h:0,m:0,l:0}, hist:[], strongHist:[], weakHist:[]
   });
@@ -543,154 +544,77 @@ function sampleMotion(){
   motionCtx.restore();
   const frame=motionCtx.getImageData(0,0,MW,MH).data;
   const acc={
-    p1:{h:{sum:0,strong:0},m:{sum:0,strong:0},l:{sum:0,strong:0}},
-    p2:{h:{sum:0,strong:0},m:{sum:0,strong:0},l:{sum:0,strong:0}}
+    p1:{h:0,m:0,l:0},
+    p2:{h:0,m:0,l:0}
   };
-  let changedPixels=0;
   if(prevFrame){
     for(let y=7;y<67;y++){
       const band=y<24?'h':y<48?'m':'l';
       for(let x=2;x<MW-2;x++){
         const i=(y*MW+x)*4;
         const d=Math.abs(frame[i]-prevFrame[i])+Math.abs(frame[i+1]-prevFrame[i+1])+Math.abs(frame[i+2]-prevFrame[i+2]);
-        if(d<=42) continue;
-        changedPixels++;
+        if(d<=60) continue;
         const side=playerCount===1?'p1':x<MW/2?'p1':'p2';
-        const a=acc[side][band];
-        a.sum+=d;
-        if(d>86) a.strong++;
+        acc[side][band]+=d;
       }
     }
   }
   prevFrame=new Uint8ClampedArray(frame);
-  const changedRatio=changedPixels/((MW-4)*60);
-  if(changedRatio>.55){
-    for(const key of ['p1','p2']){
-      const st=gesture[key];
-      st.frames=0; st.weakFrames=0; st.fullFrames=0; st.peak*=.5;
-      for(const b of BAND_KEYS) st.smooth[b]*=.5;
-    }
-    return;
-  }
   recognizeMotion(0,acc);
   if(playerCount===2) recognizeMotion(1,acc);
 }
 function recognizeMotion(index,acc){
   const side=`p${index+1}`;
   const state=gesture[side];
-  const single=playerCount===1;
   const s=sensitivity;
-  const relTh=sensCurve(s,'rel');
-  const onsetTh=sensCurve(s,'onset');
-  /* 像素少也可能是一个人离得远，别用它一票否决；噪声由“相对平时”的分数兜着。 */
-  const minPixels=Math.max(3,Math.round(8-s*.5));
-  const trailMin=single?8:5;
-  const bandArea={h:(single?92:46)*17,m:(single?92:46)*24,l:(single?92:46)*19};
-  const absFrac=.13*Math.pow(.88,s-1);
-  let totalStrong=0;
-  state.flash=Math.max(0,state.flash-1/60);
-  state.lock=Math.max(0,state.lock-1/60);
-  state.armed=state.lock<=0;
+  /*
+   * 沿用最早那版验证过的算法：区域差异能量 / 300000，
+   * 超过 140000/s 就出招。数值直接来自当时能正常玩的那一版。
+   */
+  const thr=140000/s/300000;
   for(const b of BAND_KEYS){
-    const a=acc[side][b];
-    const raw=a.strong;
-    state.strong[b]=raw;
-    totalStrong+=raw;
-    /*
-     * 分数看的是“比平时猛多少”，而不是固定像素数。
-     * 站得近、站得远、手臂粗细都不影响判定，只看这一下是不是比
-     * 这个人平常的动作明显得多。
-     */
-    const scale=Math.max(state.trail[b],trailMin);
-    const rel=raw/scale;
-    const avgDiff=raw?a.sum/raw:0;
-    const factor=clamp(avgDiff/140,.6,1.6);
-    const score=rel*factor;
-    /* 绝对量和相对量各占一半发言权，谁到线都算，条和判定用同一个数。 */
-    state.strength[b]=Math.max(score/relTh,raw/Math.max(6,bandArea[b]*absFrac));
-    state.trail[b]=state.trail[b]*.98+raw*.02;
-    state.score[b]=score;
-    const prev=state.smooth[b];
-    state.smooth[b]= score>prev ? prev*.4+score*.6 : prev*.72+score*.28;
+    const e=acc[side][b]/300000;
+    state.motion[b]=state.motion[b]*.55+e*.45;
+    state.smooth[b]=state.motion[b];
+    state.strength[b]=state.motion[b]/thr;
   }
-  state.hist.push({h:state.smooth.h,m:state.smooth.m,l:state.smooth.l});
-  if(state.hist.length>HIST_LEN) state.hist.shift();
-  const past=state.hist[Math.max(0,state.hist.length-1-ONSET_WINDOW)];
-  for(const b of BAND_KEYS) state.onset[b]=Math.max(0,state.smooth[b]-past[b]);
-
-  const level=(b)=>{
-    if(state.strong[b]<minPixels) return 0;
-    const st=state.strength[b];
-    if(st>=1) return 2;
-    if(st>=.8) return 1;
-    return 0;
-  };
-  const levels={h:level('h'),m:level('m'),l:level('l')};
-  const shares={};
-  for(const b of BAND_KEYS) shares[b]=totalStrong?state.strong[b]/totalStrong:0;
-  const maxScore=Math.max(state.smooth.h,state.smooth.m,state.smooth.l);
-  const multiBands=BAND_KEYS.filter(b=>state.strength[b]>=.7&&shares[b]>=.16).length;
-  const totalScore=state.smooth.h+state.smooth.m+state.smooth.l;
-  const bestBand=BAND_KEYS
-    .filter(b=>levels[b]>0)
-    .sort((a,b)=>levels[b]-levels[a]||state.smooth[b]-state.smooth[a])[0]||null;
-
-  /* 倒计时阶段只学习不进攻，别在开局第一下就误判。 */
+  state.lock=Math.max(0,state.lock-1/60);
+  state.flash=Math.max(0,state.flash-1/60);
+  state.armed=state.lock<=0;
   if(phase!=='fight') return false;
-
-  /* 出招后只锁半秒，不要求站定回位，免得一直动就一直打不出招。 */
   if(state.lock>0) return false;
-  state.sinceAttack+=1/60;
 
-  const skillReady=multiBands>=3;
-  if(skillReady) state.fullFrames++;
-  else state.fullFrames=Math.max(0,state.fullFrames-1);
-
-  /* 全身发力先判技能，别让普通拳脚抢在前面。 */
-  if(skillReady&&state.fullFrames>=4&&meter[index]>=100&&doSignature(index)){
-    state.lock=.5;
-    state.frames=0; state.weakFrames=0; state.fullFrames=0; state.peak=0;
-    state.rearmFrames=0; state.idleTime=0; state.sinceAttack=0;
-    state.last='skill';
-    state.flash=1;
-    state.pending=null;
-    return true;
-  }
-  const skillHold=skillReady&&meter[index]>=100;
-
-  const bands=[
+  const list=[
     {band:'h',type:'jab'},
     {band:'m',type:'heavy'},
     {band:'l',type:'kick'}
-  ].filter(b=>levels[b.band]>0)
-   .sort((a,b)=>state.strength[b.band]-state.strength[a.band]);
-  if(!bands.length){
-    pushGestureWindow(state,null,0);
-    state.peak*=.97;
-    return false;
+  ].sort((a,b)=>state.strength[b.band]-state.strength[a.band]);
+  const top=list[0];
+  const lvl=state.strength[top.band]>=1?2:state.strength[top.band]>=.75?1:0;
+  pushGestureWindow(state,top.type,lvl);
+
+  /* 三个区域一起过线才是技能。 */
+  const allUp=BAND_KEYS.every(b=>state.strength[b]>=.8);
+  state.fullFrames=allUp?state.fullFrames+1:0;
+  if(allUp&&state.fullFrames>=3&&meter[index]>=100&&doSignature(index)){
+    state.lock=.5; state.strongHist=[]; state.weakHist=[]; state.fullFrames=0;
+    state.last='skill'; state.flash=1; state.pending=null;
+    return true;
   }
-  const dominant=bands[0];
-  const dominantLevel=levels[dominant.band];
-  pushGestureWindow(state,dominant.type,dominantLevel);
-  if(dominantLevel>0) state.peak=Math.max(state.peak,state.smooth[dominant.band]);
-  else state.peak*=.97;
-  const strongPick=topOf(state.strongHist,2);
-  const weakPick=topOf(state.weakHist,4);
+  const skillHold=allUp&&meter[index]>=100;
 
   const fire=(type)=>{
     if(!doCameraAttack(index,type)) return false;
     state.lock=.5;
-    state.frames=0; state.weakFrames=0; state.fullFrames=0; state.peak=0;
-    state.strongHist=[]; state.weakHist=[];
-    state.rearmFrames=0; state.idleTime=0; state.sinceAttack=0;
-    state.last=type;
-    state.flash=1;
-    state.pending=null;
+    state.strongHist=[]; state.weakHist=[]; state.fullFrames=0;
+    state.last=type; state.flash=1; state.pending=null;
     return true;
   };
+  const strongPick=topOf(state.strongHist,2);
+  const weakPick=topOf(state.weakHist,4);
   if(!skillHold&&strongPick&&fire(strongPick)) return true;
   if(!skillHold&&weakPick&&fire(weakPick)) return true;
-  /* 被打中、上一招还没收完的时候，把这次意图留住，恢复的瞬间就出招。 */
+  /* 被打中或上一招收势时先记住，恢复的瞬间打出去。 */
   if(!skillHold&&state.pending&&state.pending.ttl>0){
     state.pending.ttl--;
     if(fire(state.pending.type)) return true;
