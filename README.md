@@ -163,8 +163,8 @@ node tools/check-download-manifests.mjs --root dist
 node tools/check-oss-mirror.mjs --root dist --prefix <前缀>
 ```
 
-最近一次全库验收的结果放在 `receipts/`：1488 份资源逐门在真浏览器里打开，
-1488 份全部通过，0 缺失、0 站外请求。
+最近一次全库验收的结果放在 `receipts/`：1490 份资源逐门在真浏览器里打开，
+1490 份全部通过，0 缺失、0 站外请求。
 
 ## 许可与署名
 
