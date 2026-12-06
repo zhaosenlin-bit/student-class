@@ -86,12 +86,13 @@
         <button class="btn pink" id="startDemo">单人键盘演示</button>
       </div>
       <p id="camStatus" style="font-size:12px;color:#8b8aa0;margin:10px 0 0">摄像头：未连接</p>
+      <p style="font-size:11px;color:#6f6b82;margin:6px 0 0">画面里的虚线框就是识别区域：手在上框是出拳，中框是重拳，下框是踢腿，全身一起发力是技能。</p>
       <div class="settings">
         <label>回合时长
           <select id="roundTime"><option value="60">60 秒</option><option value="90" selected>90 秒</option></select>
         </label>
         <label>灵敏度
-          <input type="range" id="sensitivity" min="1" max="10" value="4">
+          <input type="range" id="sensitivity" min="1" max="10" value="5">
         </label>
         <label><input type="checkbox" id="soundOn" checked>音乐与音效</label>
         <label>音量
@@ -99,6 +100,7 @@
         </label>
       </div>
       <p id="controlHint" style="font-size:11px;color:#6f6b82;margin-top:12px">键盘：A 快拳，D 重拳，W 踢腿，S 飞身冲拳，F 能量波。摄像头画面只在本机处理，不上传。</p>
+      <p style="font-size:11px;color:#6f6b82;margin:6px 0 0">灵敏度：数字越大越容易出招；画面下方能量条到 100% 即为出招线。</p>
     </div>
 
     <div class="countdown" id="countdown"></div>
@@ -133,7 +135,6 @@ let mode = 'idle';
 let playerCount = 1;
 let video = null, videoReady = false;
 let motionCanvas, motionCtx, prevFrame = null;
-let motion = { p1h:0, p1m:0, p1l:0, p1a:0, p2h:0, p2m:0, p2l:0, p2a:0 };
 let cooldown = [0,0];
 let sensitivity = 4;
 let roundTime = 90;
@@ -141,6 +142,7 @@ let audio = null, muted = false;
 let masterGain = null, musicGain = null, sfxGain = null;
 let musicTimer = null, musicStep = 0, volume = .55;
 let running = false;
+let loopActive = false;
 let lastTime = 0;
 let phase = 'idle';
 let round = 1;
@@ -173,11 +175,19 @@ const MOVES = {
 
 const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
 const rnd = (a,b)=>a+Math.random()*(b-a);
+const BAND_KEYS = ['h','m','l'];
+const ONSET_WINDOW = 12;
+const HIST_LEN = 36;
+const SENS_CURVE = { rel:[2.6,.86], onset:[1.2,.86] };
+function sensCurve(s,key){ const c=SENS_CURVE[key]; return c[0]*Math.pow(c[1],s-1); }
 function makeGestureState(){
-  return {
-    p1:{armed:true,frames:0,fullFrames:0,peak:0,rearmFrames:0},
-    p2:{armed:true,frames:0,fullFrames:0,peak:0,rearmFrames:0}
-  };
+  const side=()=>({
+    armed:true, frames:0, weakFrames:0, fullFrames:0, peak:0, rearmFrames:0,
+    idleTime:0, sinceAttack:0, last:'idle',
+    trail:{h:0,m:0,l:0}, score:{h:0,m:0,l:0}, smooth:{h:0,m:0,l:0}, onset:{h:0,m:0,l:0},
+    strong:{h:0,m:0,l:0}, hist:[]
+  });
+  return { p1:side(), p2:side() };
 }
 
 function initAudio(){
@@ -400,6 +410,10 @@ function startRoundCountdown(){
   countdownEl.textContent='ROUND '+round;
   countdownEl.classList.add('show');
   beep(440,.12,'square');
+  /* 倒计时就开始采样，先摸清这个人的日常动作量，别在开局第一下误判。 */
+  running=true;
+  lastTime=0;
+  if(!loopActive){ loopActive=true; requestAnimationFrame(loop); }
   let step=0;
   const timerId=setInterval(()=>{
     step++;
@@ -412,8 +426,6 @@ function startRoundCountdown(){
       countdownEl.classList.remove('show');
       phase='fight';
       running=true;
-      lastTime=0;
-      requestAnimationFrame(loop);
     }
   },600);
 }
@@ -504,123 +516,171 @@ function burst(x,y,color,n=16){
 }
 
 function sampleMotion(){
-  if(mode!=='camera'||!videoReady||phase!=='fight') return;
+  if(mode!=='camera'||!videoReady||(phase!=='fight'&&phase!=='countdown')) return;
   const MW=96, MH=72;
   motionCtx.save();
   motionCtx.translate(MW,0); motionCtx.scale(-1,1);
   motionCtx.drawImage(video,0,0,MW,MH);
   motionCtx.restore();
   const frame=motionCtx.getImageData(0,0,MW,MH).data;
-  const zones={p1h:0,p1m:0,p1l:0,p1a:0,p2h:0,p2m:0,p2l:0,p2a:0};
-  const counts={p1h:0,p1m:0,p1l:0,p2h:0,p2m:0,p2l:0};
+  const acc={
+    p1:{h:{sum:0,strong:0},m:{sum:0,strong:0},l:{sum:0,strong:0}},
+    p2:{h:{sum:0,strong:0},m:{sum:0,strong:0},l:{sum:0,strong:0}}
+  };
   let changedPixels=0;
   if(prevFrame){
-    for(let y=0;y<MH;y++){
-      for(let x=0;x<MW;x++){
-        if(x<2||x>=MW-2||y<7||y>=MH-5) continue;
+    for(let y=7;y<67;y++){
+      const band=y<24?'h':y<48?'m':'l';
+      for(let x=2;x<MW-2;x++){
         const i=(y*MW+x)*4;
         const d=Math.abs(frame[i]-prevFrame[i])+Math.abs(frame[i+1]-prevFrame[i+1])+Math.abs(frame[i+2]-prevFrame[i+2]);
-        if(d>68){
-          changedPixels++;
-          const side=playerCount===1?'p1':x<MW/2?'p1':'p2';
-          const band=y<24?'h':y<48?'m':'l';
-          zones[`${side}${band}`]+=d;
-          zones[`${side}a`]+=d;
-          if(d>112) counts[`${side}${band}`]++;
-        }
+        if(d<=42) continue;
+        changedPixels++;
+        const side=playerCount===1?'p1':x<MW/2?'p1':'p2';
+        const a=acc[side][band];
+        a.sum+=d;
+        if(d>86) a.strong++;
       }
     }
   }
   prevFrame=new Uint8ClampedArray(frame);
-  const changedRatio=changedPixels/(MW*MH);
-  const bandScale=playerCount===1?105000:55000;
-  for(const side of ['p1','p2']){
-    for(const band of ['h','m','l']){
-      const key=side+band;
-      const value=clamp(zones[key]/bandScale,0,2.4);
-      motion[key]=motion[key]*.52+value*.48;
-    }
-    const allKey=side+'a';
-    const value=clamp(zones[allKey]/(bandScale*2.1),0,2.4);
-    motion[allKey]=motion[allKey]*.58+value*.42;
-  }
-  if(playerCount===1){
-    motion.p2h=motion.p2m=motion.p2l=motion.p2a=0;
-  }
-  if(changedRatio>.45){
-    for(const state of Object.values(gesture)){
-      state.frames=0;
-      state.fullFrames=0;
-      state.peak*=.5;
+  const changedRatio=changedPixels/((MW-4)*60);
+  if(changedRatio>.55){
+    for(const key of ['p1','p2']){
+      const st=gesture[key];
+      st.frames=0; st.weakFrames=0; st.fullFrames=0; st.peak*=.5;
+      for(const b of BAND_KEYS) st.smooth[b]*=.5;
     }
     return;
   }
-  recognizeMotion(0,counts);
-  if(playerCount===2) recognizeMotion(1,counts);
+  recognizeMotion(0,acc);
+  if(playerCount===2) recognizeMotion(1,acc);
 }
-function recognizeMotion(index,counts=null){
+function recognizeMotion(index,acc){
   const side=`p${index+1}`;
   const state=gesture[side];
-  const threshold=Math.max(.24,.72/sensitivity);
-  const countScale=clamp(1.24-sensitivity*.035,.78,1.15);
   const single=playerCount===1;
-  const required={
-    h:(single?112:58)*countScale,
-    m:(single?136:70)*countScale,
-    l:(single?158:82)*countScale
+  const s=sensitivity;
+  const relTh=sensCurve(s,'rel');
+  const onsetTh=sensCurve(s,'onset');
+  const minPixels=Math.max(5,Math.round(20-s*1.4));
+  const trailMin=single?8:5;
+  let totalStrong=0;
+  for(const b of BAND_KEYS){
+    const a=acc[side][b];
+    const raw=a.strong;
+    state.strong[b]=raw;
+    totalStrong+=raw;
+    /*
+     * 分数看的是“比平时猛多少”，而不是固定像素数。
+     * 站得近、站得远、手臂粗细都不影响判定，只看这一下是不是比
+     * 这个人平常的动作明显得多。
+     */
+    const scale=Math.max(state.trail[b],trailMin);
+    const rel=raw/scale;
+    const avgDiff=raw?a.sum/raw:0;
+    const factor=clamp(avgDiff/140,.6,1.6);
+    const score=rel*factor;
+    state.trail[b]=state.trail[b]*.98+raw*.02;
+    state.score[b]=score;
+    const prev=state.smooth[b];
+    state.smooth[b]= score>prev ? prev*.4+score*.6 : prev*.72+score*.28;
+  }
+  state.hist.push({h:state.smooth.h,m:state.smooth.m,l:state.smooth.l});
+  if(state.hist.length>HIST_LEN) state.hist.shift();
+  const past=state.hist[Math.max(0,state.hist.length-1-ONSET_WINDOW)];
+  for(const b of BAND_KEYS) state.onset[b]=Math.max(0,state.smooth[b]-past[b]);
+
+  const level=(b)=>{
+    if(state.strong[b]<minPixels) return 0;
+    const sc=state.smooth[b], on=state.onset[b];
+    if(sc>=relTh&&on>=onsetTh) return 2;
+    if(sc>=relTh*.62&&on>=onsetTh*1.6) return 1;
+    return 0;
   };
-  const countMap=counts||{
-    [side+'h']:required.h+1,
-    [side+'m']:required.m+1,
-    [side+'l']:required.l+1
-  };
-  const bands=[
-    {value:motion[side+'h'],count:countMap[side+'h'],type:'jab'},
-    {value:motion[side+'m'],count:countMap[side+'m'],type:'heavy'},
-    {value:motion[side+'l'],count:countMap[side+'l'],type:'kick'}
-  ].sort((a,b)=>b.value-a.value);
-  const dominant=bands[0];
-  const validBands=bands.filter(band=>band.value>threshold&&band.count>required[band.type==='jab'?'h':band.type==='heavy'?'m':'l']*.88);
-  const maxCount=Math.max(...bands.map(band=>band.count));
+  const levels={h:level('h'),m:level('m'),l:level('l')};
+  const shares={};
+  for(const b of BAND_KEYS) shares[b]=totalStrong?state.strong[b]/totalStrong:0;
+  const maxScore=Math.max(state.smooth.h,state.smooth.m,state.smooth.l);
+  const multiBands=BAND_KEYS.filter(b=>levels[b]>0&&shares[b]>=.16).length;
+  const totalScore=state.smooth.h+state.smooth.m+state.smooth.l;
+
+  /* 倒计时阶段只学习不进攻，别在开局第一下就误判。 */
+  if(phase!=='fight') return false;
+
   if(!state.armed){
-    const calmLimit=Math.max(single?42:22,required.h*.34);
-    state.rearmFrames=maxCount<calmLimit?state.rearmFrames+1:0;
-    if(state.rearmFrames>=6){
+    state.idleTime+=1/60;
+    /* 回位判断用原始像素量，别用放大的分数，否则很难降下来。 */
+    const maxRaw=Math.max(state.strong.h,state.strong.m,state.strong.l);
+    const restLimit=Math.max(minPixels*1.2,state.trail.h*1.6,state.trail.m*1.6,state.trail.l*1.6);
+    state.rearmFrames=maxRaw<restLimit?state.rearmFrames+1:0;
+    if(state.rearmFrames>=3||state.idleTime>1.8){
       state.armed=true;
-      state.frames=0;
-      state.fullFrames=0;
-      state.peak=0;
-      state.rearmFrames=0;
+      state.frames=0; state.weakFrames=0; state.fullFrames=0; state.peak=0;
+      state.rearmFrames=0; state.idleTime=0;
+      state.hist=[{h:state.smooth.h,m:state.smooth.m,l:state.smooth.l}];
     }
     return false;
   }
-  const dominantRequired=required[dominant.type==='jab'?'h':dominant.type==='heavy'?'m':'l'];
-  if(dominant.value>threshold&&dominant.count>dominantRequired){
+  state.sinceAttack+=1/60;
+
+  const spread=Math.max(state.smooth.h,state.smooth.m,state.smooth.l)/
+    Math.max(.001,Math.min(state.smooth.h,state.smooth.m,state.smooth.l));
+  const skillReady=multiBands>=3&&totalScore>=relTh*3&&spread<=3;
+  if(skillReady) state.fullFrames++;
+  else state.fullFrames=Math.max(0,state.fullFrames-1);
+
+  /* 全身发力先判技能，别让普通拳脚抢在前面。 */
+  if(skillReady&&state.fullFrames>=4&&meter[index]>=100&&doSignature(index)){
+    state.armed=false;
+    state.frames=0; state.weakFrames=0; state.fullFrames=0; state.peak=0;
+    state.rearmFrames=0; state.idleTime=0; state.sinceAttack=0;
+    state.last='skill';
+    return true;
+  }
+  const skillHold=skillReady&&meter[index]>=100;
+
+  const bands=[
+    {band:'h',type:'jab'},
+    {band:'m',type:'heavy'},
+    {band:'l',type:'kick'}
+  ].filter(b=>levels[b.band]>0&&shares[b.band]>=.4)
+   .sort((a,b)=>state.smooth[b.band]-state.smooth[a.band]);
+  if(!bands.length){
+    state.frames=Math.max(0,state.frames-1);
+    state.weakFrames=Math.max(0,state.weakFrames-1);
+    state.peak*=.9;
+    return false;
+  }
+  const dominant=bands[0];
+  const dominantLevel=levels[dominant.band];
+  if(dominantLevel>=2){
     state.frames++;
-    state.peak=Math.max(state.peak,dominant.value);
+    state.peak=Math.max(state.peak,state.smooth[dominant.band]);
+  }else if(dominantLevel===1){
+    state.weakFrames++;
+    state.peak=Math.max(state.peak,state.smooth[dominant.band]);
   }else{
     state.frames=Math.max(0,state.frames-1);
-    state.peak*=.82;
+    state.weakFrames=Math.max(0,state.weakFrames-1);
+    state.peak*=.9;
   }
-  const fullMotion=validBands.length>=2&&motion[side+'a']>threshold*1.2;
-  state.fullFrames=fullMotion?state.fullFrames+1:Math.max(0,state.fullFrames-1);
-  if(state.fullFrames>=5&&meter[index]>=100&&doSignature(index)){
+
+  if(!skillHold&&state.frames>=2&&state.peak>=relTh*.92&&doCameraAttack(index,dominant.type)){
     state.armed=false;
-    state.frames=0;
-    state.fullFrames=0;
-    state.peak=0;
-    state.rearmFrames=0;
+    state.frames=0; state.weakFrames=0; state.fullFrames=0; state.peak=0;
+    state.rearmFrames=0; state.idleTime=0; state.sinceAttack=0;
+    state.last=dominant.type;
     return true;
   }
-  if(fullMotion&&meter[index]>=100) return false;
-  if(state.frames>=3&&state.peak>threshold*1.22&&doCameraAttack(index,dominant.type)){
+  if(!skillHold&&state.weakFrames>=3&&state.peak>=relTh*.62&&doCameraAttack(index,dominant.type)){
     state.armed=false;
-    state.frames=0;
-    state.fullFrames=0;
-    state.peak=0;
-    state.rearmFrames=0;
+    state.frames=0; state.weakFrames=0; state.fullFrames=0; state.peak=0;
+    state.rearmFrames=0; state.idleTime=0; state.sinceAttack=0;
+    state.last=dominant.type;
     return true;
   }
+  if(state.sinceAttack>2.5) state.sinceAttack=0;
   return false;
 }
 
@@ -678,6 +738,7 @@ function showResult(winner){
 }
 function resetToMenu(){
   running=false; phase='idle';
+  loopActive=false;
   stopMusic();
   resultEl.classList.remove('show');
   startScreen.classList.remove('hide');
@@ -689,6 +750,7 @@ function resetToMenu(){
 }
 
 function update(dt){
+  if(phase==='countdown') sampleMotion();
   if(phase==='fight'){
     timer-=dt;
     if(timer<=0){ timer=0; endByTime(); }
@@ -813,19 +875,31 @@ function drawCamera(){
       ['p1h',24,H-102,180,'#b8ff5a'],['p1m',24,H-68,180,'#ffd45a'],['p1l',24,H-34,180,'#4fe3ff'],
       ['p2h',W-204,H-102,180,'#ff4fa3'],['p2m',W-204,H-68,180,'#ffd45a'],['p2l',W-204,H-34,180,'#4fe3ff']
     ];
+    const relTh=sensCurve(sensitivity,'rel');
     for(const [key,x,y,w,color] of bars){
+      const side=key.slice(0,2), band=key.slice(2);
+      const st=gesture[side];
+      const value=st?st.smooth[band]:0;
+      const scale=relTh*3;
       ctx.fillStyle='#05050a99'; ctx.fillRect(x,y,w,12);
-      ctx.fillStyle=color; ctx.fillRect(x,y,w*Math.min(1,motion[key]*1.6),12);
+      ctx.fillStyle=color; ctx.fillRect(x,y,w*clamp(value/scale,0,1),12);
+      ctx.fillStyle='#ffffff55';
+      ctx.fillRect(x+w/3,y,2,12);
+      ctx.fillStyle='#ffffffaa';
+      ctx.fillRect(x+w*clamp(relTh/scale,0,1),y-3,2,18);
       ctx.strokeStyle='#ffffff33'; ctx.strokeRect(x,y,w,12);
+      ctx.font='10px "Courier New",monospace';
+      ctx.fillStyle='#ffffff88';
+      ctx.fillText(Math.round(value/relTh*100)+'%',x+w+8,y+10);
     }
     ctx.save();
     ctx.textAlign='center';
     ctx.font='12px "Courier New",monospace';
     ctx.fillStyle='rgba(255,255,255,.72)';
-    ctx.fillText('明显出拳 / 重击 / 踢腿才会触发 · 出招后回位再继续',W/2,78);
+    ctx.fillText('大幅挥拳 / 重击 / 踢腿才触发 · 出招后回到原位即可继续',W/2,140);
     ctx.font='10px "Courier New",monospace';
     ctx.fillStyle=gesture.p1.armed?'#b8ff5a':'#ffd45a';
-    ctx.fillText(gesture.p1.armed?'1P 动作就绪':'1P 已出招 · 等待回位',playerCount===1?W/2:W*.27,H-112);
+    ctx.fillText(gesture.p1.armed?'1P 动作就绪':'1P 回到原位后可继续',playerCount===1?W/2:W*.27,H-112);
     if(playerCount===2){
       ctx.fillStyle=gesture.p2.armed?'#ff4fa3':'#ffd45a';
       ctx.fillText(gesture.p2.armed?'2P 动作就绪':'2P 已出招 · 等待回位',W*.73,H-112);
@@ -1127,7 +1201,7 @@ function loop(ts){
   if(!lastTime) lastTime=ts;
   const dt=Math.min(.05,(ts-lastTime)/1000);
   lastTime=ts;
-  if(phase==='fight'||phase==='roundEnd') update(dt);
+  if(phase==='countdown'||phase==='fight'||phase==='roundEnd') update(dt);
   draw();
   if(phase!=='idle') requestAnimationFrame(loop);
 }
