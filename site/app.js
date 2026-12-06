@@ -215,7 +215,7 @@ function treeMarkup(){const chapters=curriculumChapters(),groups=new Map();for(c
 
  return `<details class="curriculum-panel" ${matchMedia('(min-width:901px)').matches?'open':''}><summary class="curriculum-mobile-toggle"><span>章节目录</span><span aria-hidden="true">⌄</span></summary><div class="curriculum-body"><div class="curriculum-title"><h2>章节目录</h2><button class="text-button" data-action="clear-chapter">全部课件</button></div>${[...groups.entries()].map(([name,list],index)=>`<details class="curriculum-volume" ${(index===0||list.some(c=>c.id===chapterFilter))?'open':''}><summary>${esc(name)}</summary><div class="curriculum-chapters">${list.map(ch=>{const ids=[...new Set(ch.topics.flatMap(t=>t.courseIds||[]))];return `<button class="curriculum-chapter-button ${ch.id===chapterFilter?'selected':''}" data-action="chapter" data-value="${esc(ch.id)}" aria-pressed="${ch.id===chapterFilter}"><span>${esc(ch.title)}</span><small>${ids.length?ids.length:'暂无'}</small></button>`;}).join('')}</div></details>`).join('')||'<p class="subtle">本学科暂无章节目录。</p>'}</div></details>`;
 }
-const FEATURED=['game-fusion-all-in-one','game-ghost-tug-war','game-math-party','neon-bay-speed','morning-read-run','perler-master','game-truth-plane','game-term-king'];
+const FEATURED=['game-fusion-all-in-one','geo-china-transport','pe-ar-boxing','game-ghost-tug-war','game-math-party','neon-bay-speed','morning-read-run','perler-master','game-truth-plane','game-term-king'];
 function categoryPanel(){
   const pool=catalog.filter(p=>matchesOrigin(p,originFilter)&&(!authorFilter||String(p.creatorId)===authorFilter));
   const poolStage=pool.filter(p=>stage==='全部'||p.stages?.includes(stage));
