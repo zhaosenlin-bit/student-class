@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>AR 像素拳皇 · 双人体感对战</title>
+<title>AR 像素格斗 · 双人体感对战</title>
 <style>
   :root{--bg:#07060c;--ink:#f4f1e8;--dim:#8b8aa0;--lime:#b8ff5a;--pink:#ff4fa3;--cyan:#4fe3ff;--gold:#ffd45a}
   *{box-sizing:border-box}
@@ -67,7 +67,7 @@
 
     <div class="screen" id="startScreen">
       <div class="tag">CLASSROOM MOTION FIGHTING</div>
-      <h1>AR 像素<span>拳皇</span></h1>
+      <h1>AR 像素<span>格斗</span></h1>
       <p class="lead">两位同学站到摄像头前：左边是 1P，右边是 2P。画面分左右两个半场，向自己的半场出拳或举手释放技能，打倒对面的像素拳手。</p>
       <div class="players">
         <div class="pcard p1"><b>1P · 左半场</b><br>上半区挥拳 = 攻击<br>下半区发力 = 技能（能量满时）</div>
@@ -77,6 +77,7 @@
         <button class="btn primary" id="startCam">打开摄像头开战</button>
         <button class="btn pink" id="startDemo">双人键盘演示</button>
       </div>
+      <p id="camStatus" style="font-size:12px;color:#8b8aa0;margin:10px 0 0">摄像头：未连接</p>
       <div class="settings">
         <label>回合时长
           <select id="roundTime"><option value="60">60 秒</option><option value="90" selected>90 秒</option></select>
@@ -177,22 +178,43 @@ function resetFighters(){
 
 async function startCamera(){
   initAudio();
+  const status = document.getElementById('camStatus');
+  const say = (text, color) => { status.textContent = text; status.style.color = color || '#8b8aa0'; };
+  if (!window.isSecureContext) {
+    say('摄像头需要 HTTPS 或 localhost 打开当前页面', '#ff4fa3');
+    return;
+  }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    say('这个浏览器不支持摄像头接口，请换 Chrome / Edge 最新版', '#ff4fa3');
+    return;
+  }
+  say('正在请求摄像头权限…', '#ffd45a');
   try{
     if(video && video.srcObject) video.srcObject.getTracks().forEach(t=>t.stop());
     video = document.createElement('video');
     video.playsInline=true; video.muted=true; video.autoplay=true;
+    video.setAttribute('playsinline','');
     const stream = await navigator.mediaDevices.getUserMedia({ video:{width:640,height:480,facingMode:'user'}, audio:false });
     video.srcObject=stream;
     await video.play();
     videoReady=true;
     mode='camera';
+    say('摄像头已连接：左半场 1P，右半场 2P', '#b8ff5a');
     motionCanvas=document.createElement('canvas');
     motionCanvas.width=80; motionCanvas.height=60;
     motionCtx=motionCanvas.getContext('2d',{willReadFrequently:true});
     prevFrame=null;
     beginMatch();
   }catch(e){
-    alert('没有拿到摄像头权限。可以改用「双人键盘演示」。');
+    const name = e && e.name || '';
+    const msg = name === 'NotAllowedError'
+      ? '浏览器或系统拒绝了摄像头权限。请点地址栏的摄像头图标允许后重试'
+      : name === 'NotFoundError'
+        ? '没有检测到摄像头设备'
+        : name === 'NotReadableError'
+          ? '摄像头被其他程序占用，请关闭会议/直播软件后重试'
+          : '摄像头打开失败：' + (e && e.message || name || '未知错误');
+    say(msg, '#ff4fa3');
   }
 }
 function startDemo(){
@@ -261,7 +283,7 @@ function doPunch(i){
     shake=10; flash=.12;
     burst(P_X[other]+(i===0?-20:20), GROUND-170, P_COLOR[i][0]);
     beep(180,.08,'sawtooth',.04);
-    if(hp[other]<=0) endRound(1-i);
+    if(hp[other]<=0) endRound(i);
   },120);
 }
 function doSkill(i){
@@ -280,7 +302,7 @@ function doSkill(i){
     shake=18; flash=.25;
     burst(P_X[other], GROUND-175, P_COLOR[i][0], 28);
     beep(140,.2,'sawtooth',.06);
-    if(hp[other]<=0) endRound(1-i);
+    if(hp[other]<=0) endRound(i);
   },320);
 }
 function burst(x,y,color,n=16){
@@ -326,6 +348,7 @@ function endRound(winner){
   phase='roundEnd';
   running=false;
   wins[winner]++;
+  fighters[1-winner].ko=true;
   bigText=winner===0?'1P WIN':'2P WIN'; bigTextTimer=2;
   countdownEl.textContent=winner===0?'K.O. 1P':'K.O. 2P';
   countdownEl.classList.add('show');
@@ -389,11 +412,11 @@ function update(dt){
 function drawCamera(){
   ctx.fillStyle='#05050a'; ctx.fillRect(0,0,W,H);
   if(mode==='camera'&&videoReady){
-    ctx.save(); ctx.globalAlpha=.38;
+    ctx.save(); ctx.globalAlpha=.78;
     ctx.translate(W,0); ctx.scale(-1,1);
     ctx.drawImage(video,0,0,W,H);
     ctx.restore();
-    ctx.fillStyle='rgba(5,5,10,.45)'; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='rgba(5,5,10,.22)'; ctx.fillRect(0,0,W,H);
   } else {
     const g=ctx.createRadialGradient(W/2,H*.4,60,W/2,H*.4,W*.65);
     g.addColorStop(0,'#1b1430'); g.addColorStop(1,'#05050a');
@@ -415,6 +438,31 @@ function drawCamera(){
   /* 半场分隔 */
   ctx.strokeStyle='rgba(255,255,255,.12)'; ctx.setLineDash([10,10]);
   ctx.beginPath(); ctx.moveTo(W/2,0); ctx.lineTo(W/2,H); ctx.stroke(); ctx.setLineDash([]);
+  /* 摄像头动作分区 */
+  if(mode==='camera'&&videoReady){
+    ctx.setLineDash([8,8]);
+    const zones=[
+      [12,120,W/2-24,230,'1P 攻击区','#b8ff5a'], [12,370,W/2-24,270,'1P 技能区','#b8ff5a'],
+      [W/2+12,120,W/2-24,230,'2P 攻击区','#ff4fa3'], [W/2+12,370,W/2-24,270,'2P 技能区','#ff4fa3']
+    ];
+    for(const [x,y,w,h,label,color] of zones){
+      ctx.strokeStyle=color+'44';
+      ctx.strokeRect(x,y,w,h);
+      ctx.fillStyle=color+'18';
+      ctx.fillRect(x,y,w,h);
+      ctx.fillStyle=color+'cc';
+      ctx.font='13px "Courier New",monospace';
+      ctx.fillText(label,x+12,y+24);
+    }
+    ctx.setLineDash([]);
+    /* 动作能量条 */
+    const bars=[['p1p',24,H-80,'#b8ff5a'],['p1s',24,H-24,'#b8ff5a'],['p2p',W-204,H-80,'#ff4fa3'],['p2s',W-204,H-24,'#ff4fa3']];
+    for(const [key,x,y,color] of bars){
+      ctx.fillStyle='#05050a99'; ctx.fillRect(x,y,180,12);
+      ctx.fillStyle=color; ctx.fillRect(x,y,180*Math.min(1,motion[key]*1.6),12);
+      ctx.strokeStyle='#ffffff33'; ctx.strokeRect(x,y,180,12);
+    }
+  }
 }
 
 function drawFighter(f){
@@ -422,6 +470,18 @@ function drawFighter(f){
   const dir=i===0?1:-1;
   const x=f.x, base=GROUND;
   const c=P_COLOR[i];
+  /* 落败姿态 */
+  if(f.ko || hp[i]<=0){
+    ctx.save();
+    ctx.translate(x, base-26);
+    ctx.rotate(i===0?-0.18:0.18);
+    pixel(-78,-24,156,34,c[1]);
+    pixel(-90,-52,44,32,c[2]);
+    pixel(46,-46,34,22,c[0]);
+    pixel(-40,-52,22,14,'#ffffff');
+    ctx.restore();
+    return;
+  }
   const hurt=f.hurt>0||f.flash>0;
   const bob=Math.sin(performance.now()/220+i*2)*4;
   const punch=f.action==='punch';
@@ -429,19 +489,33 @@ function drawFighter(f){
   const hurtPose=f.action==='hurt';
   ctx.save();
   if(hurt){ ctx.globalAlpha=.55+Math.random()*.45; }
+  /* 地面阴影 */
+  ctx.beginPath();
+  ctx.ellipse(x, base+4, 62, 14, 0, 0, Math.PI*2);
+  ctx.fillStyle='rgba(0,0,0,.45)';
+  ctx.fill();
   pixel(x-42,base-190+bob,84,26,c[2]);          // head
   pixel(x-50,base-200+bob,100,16,c[1]);          // hair
   pixel(x-30,base-210+bob,40,14,c[1]);
+  /* 眼睛与表情 */
+  pixel(x-18,base-180+bob,10,8,'#0a0a12');
+  pixel(x+8,base-180+bob,10,8,'#0a0a12');
+  pixel(x-12,base-168+bob,24,4,'#7a1f3d');
   pixel(x-46,base-166+bob,92,96,hurt?'#ff3b5c':c[0]); // body
   pixel(x-18,base-160+bob,36,62,c[2]);           // chest
+  pixel(x-46,base-84+bob,92,12,'#1a1428');       // 腰带
+  pixel(x-10,base-84+bob,20,12,'#ffd45a');       // 腰带扣
   pixel(x-56,base-70+bob,42,70,c[0]);            // leg L
   pixel(x+14,base-70+bob,42,70,c[0]);            // leg R
+  pixel(x-64,base-10+bob,52,18,c[1]);            // 鞋 L
+  pixel(x+12,base-10+bob,52,18,c[1]);            // 鞋 R
   /* 手臂 */
   const armY=base-150+bob;
   if(punch){
     const ext=60+Math.sin(Math.min(1,f.actionT/.2)*Math.PI)*20;
     pixel(i===0?x+30:x-30-ext,armY,ext,24,c[2]);
     pixel(i===0?x+30+ext-16:x-30-ext-6,armY-6,22,36,c[1]);
+    pixel(i===0?x+30+ext-4:x-30-ext-30,armY-12,34,46,c[1]);
   } else if(skill){
     pixel(x-30,armY-40,60,20,c[2]);
     pixel(x-70,armY-70,140,18,c[0]);
@@ -455,6 +529,8 @@ function drawFighter(f){
   } else {
     pixel(x-62,armY,26,52,c[2]);
     pixel(x+36,armY,26,52,c[2]);
+    pixel(x-70,armY+44,34,26,c[1]);              // 拳套
+    pixel(x+36,armY+44,34,26,c[1]);
   }
   ctx.restore();
 }

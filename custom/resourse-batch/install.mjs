@@ -95,7 +95,7 @@ const ZIP_SKIP = new Set(['.git', 'node_modules', '.windows-build', 'dist', 'rel
 const zipSkip = name => ZIP_SKIP.has(name);
 
 /*
- * 课件里留着一条通往作者店铺的购买链接。
+ * 课件里可能残留外部推广链接。
  *
  * 库里给的就是完整的一份，页面上却写着「点击获取完整版」——话不对，
  * 也把读者往外带。把这条链接去掉，其余文案一字不改。
@@ -236,7 +236,7 @@ for (const item of manifest.items) {
         }
       }
       makeWritable(dir);
-      /* 明确不要带进库的文件（例如版权不明的商业音乐）。 */
+      /* 明确不要带进库的文件（例如授权不清的素材）。 */
       for (const rel of item.excludeFiles || []) {
         fs.rmSync(path.join(dir, rel), { force: true });
       }
