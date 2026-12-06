@@ -180,12 +180,26 @@ const ONSET_WINDOW = 12;
 const HIST_LEN = 36;
 const SENS_CURVE = { rel:[2.6,.86], onset:[1.2,.86] };
 function sensCurve(s,key){ const c=SENS_CURVE[key]; return c[0]*Math.pow(c[1],s-1); }
+/* 真实摄像头里动作常常一帧强一帧弱，所以看最近几帧累计成立，不卡死连续帧。 */
+function pushGestureWindow(state,type,level){
+  state.strongHist.push(level>=2?type:null);
+  if(state.strongHist.length>5) state.strongHist.shift();
+  state.weakHist.push(level>=1?type:null);
+  if(state.weakHist.length>6) state.weakHist.shift();
+}
+function topOf(list,need){
+  const tally={};
+  for(const type of list) if(type) tally[type]=(tally[type]||0)+1;
+  let best=null,bestCount=0;
+  for(const [type,count] of Object.entries(tally)) if(count>bestCount){ best=type; bestCount=count; }
+  return bestCount>=need?best:null;
+}
 function makeGestureState(){
   const side=()=>({
     armed:true, frames:0, weakFrames:0, fullFrames:0, peak:0, rearmFrames:0,
     idleTime:0, sinceAttack:0, last:'idle',
     trail:{h:0,m:0,l:0}, score:{h:0,m:0,l:0}, smooth:{h:0,m:0,l:0}, onset:{h:0,m:0,l:0},
-    strong:{h:0,m:0,l:0}, hist:[]
+    strong:{h:0,m:0,l:0}, hist:[], strongHist:[], weakHist:[]
   });
   return { p1:side(), p2:side() };
 }
@@ -594,8 +608,8 @@ function recognizeMotion(index,acc){
   const level=(b)=>{
     if(state.strong[b]<minPixels) return 0;
     const sc=state.smooth[b], on=state.onset[b];
-    if(sc>=relTh&&on>=onsetTh) return 2;
-    if(sc>=relTh*.62&&on>=onsetTh*1.6) return 1;
+    if(sc>=relTh&&on>=onsetTh*.4) return 2;
+    if(sc>=relTh*.62&&on>=onsetTh*.8) return 1;
     return 0;
   };
   const levels={h:level('h'),m:level('m'),l:level('l')};
@@ -604,6 +618,9 @@ function recognizeMotion(index,acc){
   const maxScore=Math.max(state.smooth.h,state.smooth.m,state.smooth.l);
   const multiBands=BAND_KEYS.filter(b=>levels[b]>0&&shares[b]>=.16).length;
   const totalScore=state.smooth.h+state.smooth.m+state.smooth.l;
+  const bestBand=BAND_KEYS
+    .filter(b=>levels[b]>0)
+    .sort((a,b)=>levels[b]-levels[a]||state.smooth[b]-state.smooth[a])[0]||null;
 
   /* 倒计时阶段只学习不进攻，别在开局第一下就误判。 */
   if(phase!=='fight') return false;
@@ -644,40 +661,40 @@ function recognizeMotion(index,acc){
     {band:'h',type:'jab'},
     {band:'m',type:'heavy'},
     {band:'l',type:'kick'}
-  ].filter(b=>levels[b.band]>0&&shares[b.band]>=.4)
+  ].filter(b=>levels[b.band]>0&&shares[b.band]>=.34)
    .sort((a,b)=>state.smooth[b.band]-state.smooth[a.band]);
+  /* 动作铺得比较开时没有哪一块明显占多数，就退回“谁最强算谁”。 */
+  if(!bands.length&&levels[bestBand]){
+    const fallback={h:{band:'h',type:'jab'},m:{band:'m',type:'heavy'},l:{band:'l',type:'kick'}}[bestBand];
+    if(shares[bestBand]>=.22) bands.push(fallback);
+  }
   if(!bands.length){
-    state.frames=Math.max(0,state.frames-1);
-    state.weakFrames=Math.max(0,state.weakFrames-1);
-    state.peak*=.9;
+    pushGestureWindow(state,null,0);
+    state.peak*=.97;
     return false;
   }
   const dominant=bands[0];
   const dominantLevel=levels[dominant.band];
-  if(dominantLevel>=2){
-    state.frames++;
-    state.peak=Math.max(state.peak,state.smooth[dominant.band]);
-  }else if(dominantLevel===1){
-    state.weakFrames++;
-    state.peak=Math.max(state.peak,state.smooth[dominant.band]);
-  }else{
-    state.frames=Math.max(0,state.frames-1);
-    state.weakFrames=Math.max(0,state.weakFrames-1);
-    state.peak*=.9;
-  }
+  pushGestureWindow(state,dominant.type,dominantLevel);
+  if(dominantLevel>0) state.peak=Math.max(state.peak,state.smooth[dominant.band]);
+  else state.peak*=.97;
+  const strongPick=topOf(state.strongHist,2);
+  const weakPick=topOf(state.weakHist,3);
 
-  if(!skillHold&&state.frames>=2&&state.peak>=relTh*.92&&doCameraAttack(index,dominant.type)){
+  if(!skillHold&&strongPick&&state.peak>=relTh*.92&&doCameraAttack(index,strongPick)){
     state.armed=false;
     state.frames=0; state.weakFrames=0; state.fullFrames=0; state.peak=0;
+    state.strongHist=[]; state.weakHist=[];
     state.rearmFrames=0; state.idleTime=0; state.sinceAttack=0;
-    state.last=dominant.type;
+    state.last=strongPick;
     return true;
   }
-  if(!skillHold&&state.weakFrames>=3&&state.peak>=relTh*.62&&doCameraAttack(index,dominant.type)){
+  if(!skillHold&&weakPick&&state.peak>=relTh*.62&&doCameraAttack(index,weakPick)){
     state.armed=false;
     state.frames=0; state.weakFrames=0; state.fullFrames=0; state.peak=0;
+    state.strongHist=[]; state.weakHist=[];
     state.rearmFrames=0; state.idleTime=0; state.sinceAttack=0;
-    state.last=dominant.type;
+    state.last=weakPick;
     return true;
   }
   if(state.sinceAttack>2.5) state.sinceAttack=0;
