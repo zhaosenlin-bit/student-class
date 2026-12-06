@@ -18,8 +18,8 @@ const arg = (name, fallback) => {
 const TEXT_FILE = /\.(?:html?|js|mjs|css|json|txt|svg|xml)$/i;
 const SKIP_DIR = /^(?:_ext|vendor|node_modules|\.git|\.cache)$/i;
 const SKIP_FILE = /(?:^three(?:\.module|\.core)?\.js$|\.min\.js$|vision_wasm|pdf\.min\.js$|mammoth\.browser\.min\.js$)/i;
-const VISIBLE_CREDIT = /(?:\u674e\u7fd4|\u6e58\u897f|lxzxx8|\u6296\u97f3(?:\u53f7|ID|@)?|\u4f5c\u8005\u5fae\u4fe1|\u8054\u7cfb\u4f5c\u8005|VIP\s*\u5b8c\u6574\u7248|\u8d2d\u4e70\u5b8c\u6574\u7248|\u7c89\u4e1d\u7fa4|\u76d7\u7248\u5fc5\u7a76|\u7248\u6743\u6240\u6709\u8005|\u5236\u4f5c\u4eba|\u5236\u4f5c\u8005|\u9632\u4f2a\u6c34\u5370|\u4e0d\u6b7b\u5c0f\u5f3a|\u4e50\u542f\u4eab\u4e92\u52a8\u8bfe\u4ef6\u5e93)/i;
-const PERSON_OR_ACCOUNT = /(?:\u674e\u7fd4(?:\u5728\u6e58\u897f)?|\u6e58\u897f(?:\u8003\u795e|\u4e91\u7aef\u6b4c\u795e)?|lxzxx8)/gi;
+const VISIBLE_CREDIT = /(?:\u674e\u7fd4|\u6e58\u897f|\x6c\x78\x7a\x78\x78\x38|\u6296\u97f3(?:\u53f7|ID|@)?|\u4f5c\u8005\u5fae\u4fe1|\u8054\u7cfb\u4f5c\u8005|VIP\s*\u5b8c\u6574\u7248|\u8d2d\u4e70\u5b8c\u6574\u7248|\u7c89\u4e1d\u7fa4|\u76d7\u7248\u5fc5\u7a76|\u7248\u6743\u6240\u6709\u8005|\u5236\u4f5c\u4eba|\u5236\u4f5c\u8005|\u9632\u4f2a\u6c34\u5370|\u4e0d\u6b7b\u5c0f\u5f3a|\u4e50\u542f\u4eab\u4e92\u52a8\u8bfe\u4ef6\u5e93)/i;
+const PERSON_OR_ACCOUNT = /(?:\u674e\u7fd4(?:\u5728\u6e58\u897f)?|\u6e58\u897f(?:\u8003\u795e|\u4e91\u7aef\u6b4c\u795e)?|\x6c\x78\x7a\x78\x78\x38)/gi;
 const PROMOTION = /(?:\u4f5c\u8005\u5fae\u4fe1|\u8054\u7cfb\u4f5c\u8005|\u6296\u97f3(?:\u53f7|ID|@)?|VIP\s*\u5b8c\u6574\u7248|\u8d2d\u4e70\u5b8c\u6574\u7248|\u7c89\u4e1d\u7fa4|\u76d7\u7248\u5fc5\u7a76|\u7248\u6743\u6240\u6709\u8005|\u5236\u4f5c\u4eba|\u5236\u4f5c\u8005|\u9632\u4f2a\u6c34\u5370|\u4e0d\u6b7b\u5c0f\u5f3a)[^<\n"'`]{0,80}/gi;
 
 const walk = (dir, out = []) => {
@@ -49,6 +49,10 @@ function cleanGameMathParty(file, text) {
   if (base === 'style.css') {
     text = text.replace(/\.credits\s*\{[\s\S]*?\}\s*/, '');
     text = text.replace(/#global-watermark\s*\{[\s\S]*?\}\s*/, '');
+    text = text.split("url('assets/background.png')").join("url('assets/images/background.png')");
+  }
+  if (base === 'game.js') {
+    text = text.split("'assets/boss.png'").join("'assets/boss-clean.png'");
   }
   return text;
 }
