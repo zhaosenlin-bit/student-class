@@ -315,8 +315,8 @@ let mapData = null, selected = null, experience = null, autoSpin = true, toastTi
 const layerOn = { rail:true, road:true, water:true, air:true, pipe:true, terrain:true };
 const groups = { rail:new THREE.Group(), road:new THREE.Group(), water:new THREE.Group(), air:new THREE.Group(), pipe:new THREE.Group(), terrain:new THREE.Group() };
 
-const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true });
-renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true, powerPreference:'high-performance' });
+renderer.setPixelRatio(Math.min(2.5, window.devicePixelRatio || 1));
 renderer.setClearColor(0x03070d, 0);
 host.appendChild(renderer.domElement);
 renderer.domElement.id = 'globe';
@@ -372,8 +372,9 @@ function buildGlobe(){
   const loader = new THREE.TextureLoader();
   const earth = loader.load('textures/earth.jpg');
   earth.colorSpace = THREE.SRGBColorSpace;
+  earth.anisotropy = renderer.capabilities.getMaxAnisotropy();
   const sphere = new THREE.Mesh(
-    new THREE.SphereGeometry(R, 128, 96),
+    new THREE.SphereGeometry(R, 256, 160),
     new THREE.MeshPhongMaterial({ map:earth, shininess:9, specular:0x223b4a })
   );
   globeGroup.add(sphere);
@@ -472,12 +473,12 @@ function buildRoutes(){
     route.curve = curve;
     const m = MODE[route.mode];
     const tube = new THREE.Mesh(
-      new THREE.TubeGeometry(curve, Math.max(80, points.length*3), m.radius, 6, false),
+      new THREE.TubeGeometry(curve, Math.max(96, points.length*4), m.radius, 10, false),
       new THREE.MeshBasicMaterial({ color:m.color, transparent:true, opacity:0.65 })
     );
     tube.userData.route = route;
     const glow = new THREE.Mesh(
-      new THREE.TubeGeometry(curve, Math.max(80, points.length*3), m.radius*3, 6, false),
+      new THREE.TubeGeometry(curve, Math.max(96, points.length*4), m.radius*3, 10, false),
       new THREE.MeshBasicMaterial({ color:m.color, transparent:true, opacity:0.09, blending:THREE.AdditiveBlending, depthWrite:false })
     );
     route.mesh = tube; route.glow = glow;
@@ -801,8 +802,9 @@ function updateExperience(dt){
   vehicle.position.copy(world);
   vehicle.lookAt(nextWorld);
   const normal = world.clone().normalize();
-  const altitude = route.mode === 'air' ? 0.55 : 0.28;
-  const desired = world.clone().add(normal.multiplyScalar(altitude)).sub(dir.clone().multiplyScalar(0.35));
+  const altitude = route.mode === 'air' ? 2.0 : 1.35;
+  const chase = route.mode === 'air' ? 1.7 : 1.35;
+  const desired = world.clone().add(normal.multiplyScalar(altitude)).sub(dir.clone().multiplyScalar(chase));
   camera.position.lerp(desired, Math.min(1, dt*2));
   controls.target.lerp(nextWorld, Math.min(1, dt*3));
   const cityIndex = Math.min(total, Math.round(experience.progress * total));
@@ -872,6 +874,11 @@ function loop(){
 }
 
 window.addEventListener('resize', resize);
+window.__lqGeoState = () => ({
+  route: selected?.id || null,
+  progress: experience?.progress || 0,
+  cameraDistance: vehicle ? camera.position.distanceTo(vehicle.position) : 0,
+});
 
 async function init(){
   try{

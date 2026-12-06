@@ -62,6 +62,20 @@ await waitFor("document.querySelectorAll('.product-card,.chapter-course').length
 const cards = await evalIn("document.querySelectorAll('.product-card,.chapter-course').length");
 note('目录出卡片', cards > 10, `${cards} 张`);
 
+const featured = await evalIn(`(() => {
+  const cards = [...document.querySelectorAll('.featured-card')];
+  return {
+    count: cards.length,
+    withPreview: cards.filter((card) => !!card.querySelector('[data-lq-preview-start]')).length,
+    withDownload: cards.filter((card) => !!card.querySelector('[data-download-action],[href="#download-files"]')).length,
+  };
+})()`);
+note(
+  '精选操作',
+  featured.count > 0 && featured.withPreview === featured.count && featured.withDownload === featured.count,
+  `${featured.count} 张 · 预览 ${featured.withPreview} · 下载 ${featured.withDownload}`
+);
+
 const title = await evalIn("document.title");
 note('页面标题', /乐启享/.test(title || ''), title);
 

@@ -1,4 +1,4 @@
-import {createDownloadUI,matchesDownloadEdition,validDownloadEdition} from './download-store.js?v=lq-202612062300';
+import {createDownloadUI,matchesDownloadEdition,validDownloadEdition} from './download-store.js?v=lq-202612061700';
 import {createCourseTools,pptMarkup} from './course-tools.js?v=lq-202611240230';
 const promotionNow=()=>Date.now();const syncPromotionClock=()=>{};const startPromotionCountdowns=()=>{};
 import {browseCatalog,courseAuthors,isTeacherCourse,matchesOrigin} from './catalog-browse.js?v=delivery-parity-20261023.1';
@@ -121,7 +121,7 @@ async function openLesson(id,serial,takeover=false){
  if(serial!==routeSerial){if(launch.lease)fetch('/api/classroom/release',{method:'POST',headers:{'Content-Type':'application/json','X-Requested-With':'studio'},body:JSON.stringify({tabId,leaseToken:launch.lease.token}),keepalive:true}).catch(()=>{});return;}
  lease=launch.lease||null;leaseExpired=false;if(lease){armLeaseDeadline();heartbeatTimer=setInterval(renewLease,Math.max(15,Number(lease.heartbeatSeconds)||45)*1000);}
  currentLesson=id;document.title=`${p.title} · 乐启享`;$('#classroom').hidden=false;lockClassroomScroll();document.body.classList.add('classroom-active');const back=courseNavigation.target(id,true);$('#player-back').href=back.href;$('#player-back').textContent='← '+back.label;$('#player-back').dataset.action='course-return';$('#lesson-loading').hidden=false;$('#lesson-loading').classList.remove('error-state');$('#lesson-loading').textContent='正在打开课件…';
- const frame=document.createElement('iframe');frame.title=`${p.title}在线课件`;frame.setAttribute('sandbox','allow-scripts allow-forms allow-pointer-lock allow-downloads'+(launch.allowSameOrigin===true?' allow-same-origin':''));frame.setAttribute('allow','autoplay; fullscreen; camera; microphone');frame.allowFullscreen=true;
+ const frame=document.createElement('iframe');frame.title=`${p.title}在线课件`;frame.setAttribute('sandbox','allow-scripts allow-forms allow-pointer-lock allow-downloads allow-popups allow-popups-to-escape-sandbox'+(launch.allowSameOrigin===true?' allow-same-origin':''));frame.setAttribute('allow','autoplay; fullscreen; camera *; microphone');frame.allowFullscreen=true;
  const plain=info.downloadMode===true||/^(lq-|lab-explore-|lab-physics-|lab-process-|lab-reaction-|lab-virtual-|lab-|game-block-)/.test(id);attachCoursewareDelivery({frame,courseId:id,seriesId:p.splitFrom||id,launch,plain,stillActive:()=>currentLesson===id&&serial===routeSerial&&!leaseExpired,
   requestLaunch:()=>api(`/api/launch/${encodeURIComponent(id)}`,{tabId}),
   onLaunch:next=>{lease=next.lease||null;if(lease)armLeaseDeadline();},
@@ -249,7 +249,10 @@ function featuredStrip(){
   if(filter!=='全部'||stage!=='全部'||search.trim()||chapterFilter)return '';
   const items=FEATURED.map(id=>product(id)).filter(Boolean);
   if(!items.length)return '';
-  return '<section class="featured-strip" aria-label="精选推荐"><div class="featured-heading"><div><h2>精选推荐</h2><p>好玩、耐用的课堂精选</p></div></div><div class="featured-row">'+items.map(p=>'<a class="featured-card" href="#course/'+esc(p.id)+'"><img src="'+esc(p.cover)+'" alt="'+esc(p.title)+'" loading="lazy" decoding="async"><span class="featured-text"><strong>'+esc(p.title)+'</strong><small>'+esc(p.tagline||p.subject)+'</small></span></a>').join('')+'</div></section>';
+  return '<section class="featured-strip" aria-label="精选推荐"><div class="featured-heading"><div><h2>精选推荐</h2><p>好玩、耐用的课堂精选</p></div></div><div class="featured-row">'+items.map(p=>{
+    const download=p.canDownload!==false?`<button class="button secondary" data-download-action="download" data-id="${esc(p.id)}">↓ 下载</button>`:p.files?.length?`<a class="button secondary" href="#course/${esc(p.id)}">↓ 查看下载</a>`:p.repo?`<a class="button secondary" href="${esc(p.repo)}" target="_blank" rel="noreferrer">↗ 源码</a>`:'';
+    return `<article class="featured-card"><a class="featured-link" href="#course/${esc(p.id)}"><img src="${esc(p.cover)}" alt="${esc(p.title)}" loading="lazy" decoding="async"><span class="featured-text"><strong>${esc(p.title)}</strong><small>${esc(p.tagline||p.subject)}</small></span></a><div class="featured-actions"><button class="button" data-lq-preview-start="${esc(p.id)}">▶ 在线预览</button>${download}</div></article>`;
+  }).join('')+'</div></section>';
 }
 
 function renderTree(){
