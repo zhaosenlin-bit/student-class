@@ -148,7 +148,7 @@ function catalogEntry(item, extra, coverExt = 'png') {
     features: item.features || [],
     modules: item.modules || [],
     taxonomy: item.taxonomy || [],
-    cover: `./images/course-covers-v13/${item.id}.${coverExt}`,
+    cover: `./images/course-covers-v13/${item.id}.${coverExt}${item.coverVersion ? `?v=${encodeURIComponent(item.coverVersion)}` : ''}`,
     dimension: '2d',
     edition: '独立版',
     kind: item.kind || '课件',

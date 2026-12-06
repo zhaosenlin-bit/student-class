@@ -33,7 +33,7 @@ const catalog = JSON.parse(fs.readFileSync(path.join(ROOT, 'catalog.json'), 'utf
  */
 const wanted = new Set();
 for (const p of catalog.products || []) {
-  const raw = String(p.cover || '').replace(/^\.?\//, '');
+  const raw = String(p.cover || '').split('?')[0].replace(/^\.?\//, '');
   if (!raw) continue;
   let plain = raw;
   try {
