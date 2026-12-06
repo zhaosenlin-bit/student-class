@@ -92,7 +92,7 @@
           <select id="roundTime"><option value="60">60 秒</option><option value="90" selected>90 秒</option></select>
         </label>
         <label>灵敏度
-          <input type="range" id="sensitivity" min="1" max="10" value="5">
+          <input type="range" id="sensitivity" min="1" max="10" value="6">
         </label>
         <label><input type="checkbox" id="soundOn" checked>音乐与音效</label>
         <label>音量
@@ -136,7 +136,7 @@ let playerCount = 1;
 let video = null, videoReady = false;
 let motionCanvas, motionCtx, prevFrame = null;
 let cooldown = [0,0];
-let sensitivity = 4;
+let sensitivity = 6;
 let roundTime = 90;
 let audio = null, muted = false;
 let masterGain = null, musicGain = null, sfxGain = null;
@@ -197,7 +197,7 @@ function topOf(list,need){
 function makeGestureState(){
   const side=()=>({
     armed:true, frames:0, weakFrames:0, fullFrames:0, peak:0, rearmFrames:0,
-    idleTime:0, sinceAttack:0, last:'idle',
+    idleTime:0, sinceAttack:0, last:'idle', pending:null, flash:0,
     trail:{h:0,m:0,l:0}, score:{h:0,m:0,l:0}, smooth:{h:0,m:0,l:0}, onset:{h:0,m:0,l:0},
     strong:{h:0,m:0,l:0}, hist:[], strongHist:[], weakHist:[]
   });
@@ -502,7 +502,9 @@ function resolveHit(i,type){
   const chain=fighters[i].chain;
   const varied=chain.length>=2&&new Set([...chain.slice(-2),type]).size===3;
   const bonus=Math.min(9,Math.floor(combo[i]*.8)+(varied?3:0));
-  const dmg=move.damage+bonus;
+  /* 单人打电脑时，电脑的伤害压低一点，学生体感更轻松。 */
+  const aiScale=(playerCount===1&&i===1)?.5:1;
+  const dmg=Math.max(2,Math.round((move.damage+bonus)*aiScale));
   hp[other]=Math.max(0,hp[other]-dmg);
   meter[i]=Math.min(100,meter[i]+move.meter);
   meter[other]=Math.min(100,meter[other]+4);
@@ -511,7 +513,8 @@ function resolveHit(i,type){
   if(chain.length>6) chain.shift();
   const labels={rush:'飞身命中 ',blast:'能量命中 ',whirler:'旋风踢 ',kick:'踢腿命中 ',heavy:'重击命中 '};
   comboText[i]=(varied?'连招 ×':'')+(labels[type]||'COMBO ')+combo[i];
-  fighters[other].hurt=type==='rush'||type==='whirler'?.48:.3;
+  const playerHit=playerCount===1&&other===0;
+  fighters[other].hurt=playerHit?.2:(type==='rush'||type==='whirler'?.48:.3);
   fighters[other].flash=type==='rush'||type==='whirler'?.3:.2;
   fighters[other].action='hurt';
   fighters[other].actionT=0;
@@ -577,9 +580,11 @@ function recognizeMotion(index,acc){
   const s=sensitivity;
   const relTh=sensCurve(s,'rel');
   const onsetTh=sensCurve(s,'onset');
-  const minPixels=Math.max(5,Math.round(20-s*1.4));
+  /* 像素少也可能是一个人离得远，别用它一票否决；噪声由“相对平时”的分数兜着。 */
+  const minPixels=Math.max(3,Math.round(8-s*.5));
   const trailMin=single?8:5;
   let totalStrong=0;
+  state.flash=Math.max(0,state.flash-1/60);
   for(const b of BAND_KEYS){
     const a=acc[side][b];
     const raw=a.strong;
@@ -653,6 +658,8 @@ function recognizeMotion(index,acc){
     state.frames=0; state.weakFrames=0; state.fullFrames=0; state.peak=0;
     state.rearmFrames=0; state.idleTime=0; state.sinceAttack=0;
     state.last='skill';
+    state.flash=1;
+    state.pending=null;
     return true;
   }
   const skillHold=skillReady&&meter[index]>=100;
@@ -661,13 +668,8 @@ function recognizeMotion(index,acc){
     {band:'h',type:'jab'},
     {band:'m',type:'heavy'},
     {band:'l',type:'kick'}
-  ].filter(b=>levels[b.band]>0&&shares[b.band]>=.34)
+  ].filter(b=>levels[b.band]>0)
    .sort((a,b)=>state.smooth[b.band]-state.smooth[a.band]);
-  /* 动作铺得比较开时没有哪一块明显占多数，就退回“谁最强算谁”。 */
-  if(!bands.length&&levels[bestBand]){
-    const fallback={h:{band:'h',type:'jab'},m:{band:'m',type:'heavy'},l:{band:'l',type:'kick'}}[bestBand];
-    if(shares[bestBand]>=.22) bands.push(fallback);
-  }
   if(!bands.length){
     pushGestureWindow(state,null,0);
     state.peak*=.97;
@@ -681,23 +683,28 @@ function recognizeMotion(index,acc){
   const strongPick=topOf(state.strongHist,2);
   const weakPick=topOf(state.weakHist,3);
 
-  if(!skillHold&&strongPick&&state.peak>=relTh*.92&&doCameraAttack(index,strongPick)){
+  const fire=(type)=>{
+    if(!doCameraAttack(index,type)) return false;
     state.armed=false;
     state.frames=0; state.weakFrames=0; state.fullFrames=0; state.peak=0;
     state.strongHist=[]; state.weakHist=[];
     state.rearmFrames=0; state.idleTime=0; state.sinceAttack=0;
-    state.last=strongPick;
+    state.last=type;
+    state.flash=1;
+    state.pending=null;
     return true;
+  };
+  if(!skillHold&&strongPick&&state.peak>=relTh*.92&&fire(strongPick)) return true;
+  if(!skillHold&&weakPick&&state.peak>=relTh*.62&&fire(weakPick)) return true;
+  /* 被打中、上一招还没收完的时候，把这次意图留住，恢复的瞬间就出招。 */
+  if(!skillHold&&state.pending&&state.pending.ttl>0){
+    state.pending.ttl--;
+    if(fire(state.pending.type)) return true;
+    if(state.pending.ttl<=0) state.pending=null;
   }
-  if(!skillHold&&weakPick&&state.peak>=relTh*.62&&doCameraAttack(index,weakPick)){
-    state.armed=false;
-    state.frames=0; state.weakFrames=0; state.fullFrames=0; state.peak=0;
-    state.strongHist=[]; state.weakHist=[];
-    state.rearmFrames=0; state.idleTime=0; state.sinceAttack=0;
-    state.last=weakPick;
-    return true;
+  if(!skillHold&&(strongPick||weakPick)&&!state.pending){
+    state.pending={type:strongPick||weakPick,ttl:42};
   }
-  if(state.sinceAttack>2.5) state.sinceAttack=0;
   return false;
 }
 
@@ -705,15 +712,17 @@ function updateAI(dt){
   if(playerCount!==1||phase!=='fight') return;
   aiTimer-=dt;
   if(aiTimer>0) return;
+  /* 电脑先观察一下再出手，留出自己做动作的时间。 */
   if(meter[1]>=100){
-    doSignature(1);
+    if(Math.random()<.75) doSignature(1);
   } else {
     const roll=Math.random();
-    if(roll<.30) doMove(1,'kick');
-    else if(roll<.58) doMove(1,'heavy');
-    else doMove(1,'jab');
+    if(roll<.18) doMove(1,'kick');
+    else if(roll<.36) doMove(1,'heavy');
+    else if(roll<.72) doMove(1,'jab');
+    /* 剩下的时间电脑会站着不动，不会一直追着打。 */
   }
-  aiTimer=Math.max(.38,rnd(.58,1.02)-(round-1)*.06);
+  aiTimer=Math.max(1.05,rnd(1.6,2.6)-(round-1)*.08);
 }
 
 function endRound(winner){
@@ -917,6 +926,12 @@ function drawCamera(){
     ctx.font='10px "Courier New",monospace';
     ctx.fillStyle=gesture.p1.armed?'#b8ff5a':'#ffd45a';
     ctx.fillText(gesture.p1.armed?'1P 动作就绪':'1P 回到原位后可继续',playerCount===1?W/2:W*.27,H-112);
+    if(gesture.p1.flash>0){
+      const names={jab:'快拳',heavy:'重击',kick:'踢腿',rush:'飞身冲拳',blast:'能量波',whirler:'旋风踢',skill:'技能'};
+      ctx.font='bold 15px "Courier New",monospace';
+      ctx.fillStyle='#ffd45a';
+      ctx.fillText('出招 · '+(names[gesture.p1.last]||gesture.p1.last),playerCount===1?W/2:W*.27,H-136);
+    }
     if(playerCount===2){
       ctx.fillStyle=gesture.p2.armed?'#ff4fa3':'#ffd45a';
       ctx.fillText(gesture.p2.armed?'2P 动作就绪':'2P 已出招 · 等待回位',W*.73,H-112);
