@@ -91,7 +91,7 @@
           <select id="roundTime"><option value="60">60 秒</option><option value="90" selected>90 秒</option></select>
         </label>
         <label>灵敏度
-          <input type="range" id="sensitivity" min="1" max="10" value="5">
+          <input type="range" id="sensitivity" min="1" max="10" value="4">
         </label>
         <label><input type="checkbox" id="soundOn" checked>音乐与音效</label>
         <label>音量
@@ -135,7 +135,7 @@ let video = null, videoReady = false;
 let motionCanvas, motionCtx, prevFrame = null;
 let motion = { p1h:0, p1m:0, p1l:0, p1a:0, p2h:0, p2m:0, p2l:0, p2a:0 };
 let cooldown = [0,0];
-let sensitivity = 5;
+let sensitivity = 4;
 let roundTime = 90;
 let audio = null, muted = false;
 let masterGain = null, musicGain = null, sfxGain = null;
@@ -161,6 +161,7 @@ let bigTextTimer = 0;
 let flash = 0;
 let resultShown = false;
 let aiTimer = 1.1;
+let gesture = makeGestureState();
 const MOVES = {
   jab:   { action:'jab',   duration:.34, hitAt:.13, cooldown:.30, damage:6,  meter:10, dash:78,  shake:9,  color:0 },
   heavy: { action:'heavy', duration:.56, hitAt:.24, cooldown:.56, damage:12, meter:18, dash:132, shake:15, color:1 },
@@ -172,6 +173,12 @@ const MOVES = {
 
 const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
 const rnd = (a,b)=>a+Math.random()*(b-a);
+function makeGestureState(){
+  return {
+    p1:{armed:true,frames:0,fullFrames:0,peak:0,rearmFrames:0},
+    p2:{armed:true,frames:0,fullFrames:0,peak:0,rearmFrames:0}
+  };
+}
 
 function initAudio(){
   if(audio){
@@ -383,6 +390,7 @@ function resetRound(){
   if(masterGain) masterGain.gain.value=volume;
   particles=[]; projectiles=[]; cooldown=[0,0];
   resetFighters();
+  gesture=makeGestureState();
   aiTimer=1.1;
   phase='countdown';
   countdownTimer=0;
@@ -504,22 +512,28 @@ function sampleMotion(){
   motionCtx.restore();
   const frame=motionCtx.getImageData(0,0,MW,MH).data;
   const zones={p1h:0,p1m:0,p1l:0,p1a:0,p2h:0,p2m:0,p2l:0,p2a:0};
+  const counts={p1h:0,p1m:0,p1l:0,p2h:0,p2m:0,p2l:0};
+  let changedPixels=0;
   if(prevFrame){
     for(let y=0;y<MH;y++){
       for(let x=0;x<MW;x++){
+        if(x<2||x>=MW-2||y<7||y>=MH-5) continue;
         const i=(y*MW+x)*4;
         const d=Math.abs(frame[i]-prevFrame[i])+Math.abs(frame[i+1]-prevFrame[i+1])+Math.abs(frame[i+2]-prevFrame[i+2]);
-        if(d>48){
+        if(d>68){
+          changedPixels++;
           const side=playerCount===1?'p1':x<MW/2?'p1':'p2';
           const band=y<24?'h':y<48?'m':'l';
           zones[`${side}${band}`]+=d;
           zones[`${side}a`]+=d;
+          if(d>112) counts[`${side}${band}`]++;
         }
       }
     }
   }
   prevFrame=new Uint8ClampedArray(frame);
-  const bandScale=playerCount===1?82000:43000;
+  const changedRatio=changedPixels/(MW*MH);
+  const bandScale=playerCount===1?105000:55000;
   for(const side of ['p1','p2']){
     for(const band of ['h','m','l']){
       const key=side+band;
@@ -533,22 +547,80 @@ function sampleMotion(){
   if(playerCount===1){
     motion.p2h=motion.p2m=motion.p2l=motion.p2a=0;
   }
-  recognizeMotion(0);
-  if(playerCount===2) recognizeMotion(1);
-}
-function recognizeMotion(index){
-  const side=`p${index+1}`;
-  const threshold=Math.max(.09,.38/sensitivity);
-  const bands=[
-    {value:motion[side+'h'],type:'jab'},
-    {value:motion[side+'m'],type:'heavy'},
-    {value:motion[side+'l'],type:'kick'}
-  ].sort((a,b)=>b.value-a.value);
-  const activeBands=bands.filter(band=>band.value>threshold*.82).length;
-  if(activeBands>=2&&motion[side+'a']>threshold*1.05&&meter[index]>=100){
-    return doSignature(index);
+  if(changedRatio>.45){
+    for(const state of Object.values(gesture)){
+      state.frames=0;
+      state.fullFrames=0;
+      state.peak*=.5;
+    }
+    return;
   }
-  if(bands[0].value>threshold) return doCameraAttack(index,bands[0].type);
+  recognizeMotion(0,counts);
+  if(playerCount===2) recognizeMotion(1,counts);
+}
+function recognizeMotion(index,counts=null){
+  const side=`p${index+1}`;
+  const state=gesture[side];
+  const threshold=Math.max(.24,.72/sensitivity);
+  const countScale=clamp(1.24-sensitivity*.035,.78,1.15);
+  const single=playerCount===1;
+  const required={
+    h:(single?112:58)*countScale,
+    m:(single?136:70)*countScale,
+    l:(single?158:82)*countScale
+  };
+  const countMap=counts||{
+    [side+'h']:required.h+1,
+    [side+'m']:required.m+1,
+    [side+'l']:required.l+1
+  };
+  const bands=[
+    {value:motion[side+'h'],count:countMap[side+'h'],type:'jab'},
+    {value:motion[side+'m'],count:countMap[side+'m'],type:'heavy'},
+    {value:motion[side+'l'],count:countMap[side+'l'],type:'kick'}
+  ].sort((a,b)=>b.value-a.value);
+  const dominant=bands[0];
+  const validBands=bands.filter(band=>band.value>threshold&&band.count>required[band.type==='jab'?'h':band.type==='heavy'?'m':'l']*.88);
+  const maxCount=Math.max(...bands.map(band=>band.count));
+  if(!state.armed){
+    const calmLimit=Math.max(single?42:22,required.h*.34);
+    state.rearmFrames=maxCount<calmLimit?state.rearmFrames+1:0;
+    if(state.rearmFrames>=6){
+      state.armed=true;
+      state.frames=0;
+      state.fullFrames=0;
+      state.peak=0;
+      state.rearmFrames=0;
+    }
+    return false;
+  }
+  const dominantRequired=required[dominant.type==='jab'?'h':dominant.type==='heavy'?'m':'l'];
+  if(dominant.value>threshold&&dominant.count>dominantRequired){
+    state.frames++;
+    state.peak=Math.max(state.peak,dominant.value);
+  }else{
+    state.frames=Math.max(0,state.frames-1);
+    state.peak*=.82;
+  }
+  const fullMotion=validBands.length>=2&&motion[side+'a']>threshold*1.2;
+  state.fullFrames=fullMotion?state.fullFrames+1:Math.max(0,state.fullFrames-1);
+  if(state.fullFrames>=5&&meter[index]>=100&&doSignature(index)){
+    state.armed=false;
+    state.frames=0;
+    state.fullFrames=0;
+    state.peak=0;
+    state.rearmFrames=0;
+    return true;
+  }
+  if(fullMotion&&meter[index]>=100) return false;
+  if(state.frames>=3&&state.peak>threshold*1.22&&doCameraAttack(index,dominant.type)){
+    state.armed=false;
+    state.frames=0;
+    state.fullFrames=0;
+    state.peak=0;
+    state.rearmFrames=0;
+    return true;
+  }
   return false;
 }
 
@@ -746,6 +818,19 @@ function drawCamera(){
       ctx.fillStyle=color; ctx.fillRect(x,y,w*Math.min(1,motion[key]*1.6),12);
       ctx.strokeStyle='#ffffff33'; ctx.strokeRect(x,y,w,12);
     }
+    ctx.save();
+    ctx.textAlign='center';
+    ctx.font='12px "Courier New",monospace';
+    ctx.fillStyle='rgba(255,255,255,.72)';
+    ctx.fillText('明显出拳 / 重击 / 踢腿才会触发 · 出招后回位再继续',W/2,78);
+    ctx.font='10px "Courier New",monospace';
+    ctx.fillStyle=gesture.p1.armed?'#b8ff5a':'#ffd45a';
+    ctx.fillText(gesture.p1.armed?'1P 动作就绪':'1P 已出招 · 等待回位',playerCount===1?W/2:W*.27,H-112);
+    if(playerCount===2){
+      ctx.fillStyle=gesture.p2.armed?'#ff4fa3':'#ffd45a';
+      ctx.fillText(gesture.p2.armed?'2P 动作就绪':'2P 已出招 · 等待回位',W*.73,H-112);
+    }
+    ctx.restore();
   }
 }
 
