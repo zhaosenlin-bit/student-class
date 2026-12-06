@@ -9,11 +9,12 @@ import { connect, sleep } from './cdp2.mjs';
 const PORT = Number(process.env.CDP_PORT || 9333);
 const URL = process.env.COURSE_URL ||
   'http://127.0.0.1:4180/courseware/pe-ar-boxing/index.html';
+const FRESH = URL + (URL.includes('?') ? '&' : '?') + 'cb=' + Date.now();
 
 const cdp = await connect(PORT);
 const problems = [];
 try {
-  await cdp.goto(URL);
+  await cdp.goto(FRESH);
   await sleep(800);
 
   const errors = [];
