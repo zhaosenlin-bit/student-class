@@ -86,6 +86,7 @@
         <button class="btn pink" id="startDemo">单人键盘演示</button>
       </div>
       <p id="camStatus" style="font-size:12px;color:#8b8aa0;margin:10px 0 0">摄像头：未连接</p>
+      <p style="font-size:10px;color:#4f4b60;margin:4px 0 0">版本 2026-12-06-c · 若界面看不到这个标记，请按 Ctrl+F5 刷新</p>
       <p style="font-size:11px;color:#6f6b82;margin:6px 0 0">画面里的虚线框就是识别区域：手在上框是出拳，中框是重拳，下框是踢腿，全身一起发力是技能。</p>
       <div class="settings">
         <label>回合时长
@@ -196,9 +197,10 @@ function topOf(list,need){
 }
 function makeGestureState(){
   const side=()=>({
-    armed:true, frames:0, weakFrames:0, fullFrames:0, peak:0, rearmFrames:0,
+    armed:true, lock:0, frames:0, weakFrames:0, fullFrames:0, peak:0, rearmFrames:0,
     idleTime:0, sinceAttack:0, last:'idle', pending:null, flash:0,
     trail:{h:0,m:0,l:0}, score:{h:0,m:0,l:0}, smooth:{h:0,m:0,l:0}, onset:{h:0,m:0,l:0},
+    strength:{h:0,m:0,l:0},
     strong:{h:0,m:0,l:0}, hist:[], strongHist:[], weakHist:[]
   });
   return { p1:side(), p2:side() };
@@ -583,8 +585,12 @@ function recognizeMotion(index,acc){
   /* 像素少也可能是一个人离得远，别用它一票否决；噪声由“相对平时”的分数兜着。 */
   const minPixels=Math.max(3,Math.round(8-s*.5));
   const trailMin=single?8:5;
+  const bandArea={h:(single?92:46)*17,m:(single?92:46)*24,l:(single?92:46)*19};
+  const absFrac=.13*Math.pow(.88,s-1);
   let totalStrong=0;
   state.flash=Math.max(0,state.flash-1/60);
+  state.lock=Math.max(0,state.lock-1/60);
+  state.armed=state.lock<=0;
   for(const b of BAND_KEYS){
     const a=acc[side][b];
     const raw=a.strong;
@@ -600,6 +606,8 @@ function recognizeMotion(index,acc){
     const avgDiff=raw?a.sum/raw:0;
     const factor=clamp(avgDiff/140,.6,1.6);
     const score=rel*factor;
+    /* 绝对量和相对量各占一半发言权，谁到线都算，条和判定用同一个数。 */
+    state.strength[b]=Math.max(score/relTh,raw/Math.max(6,bandArea[b]*absFrac));
     state.trail[b]=state.trail[b]*.98+raw*.02;
     state.score[b]=score;
     const prev=state.smooth[b];
@@ -612,16 +620,16 @@ function recognizeMotion(index,acc){
 
   const level=(b)=>{
     if(state.strong[b]<minPixels) return 0;
-    const sc=state.smooth[b], on=state.onset[b];
-    if(sc>=relTh&&on>=onsetTh*.4) return 2;
-    if(sc>=relTh*.62&&on>=onsetTh*.8) return 1;
+    const st=state.strength[b];
+    if(st>=1) return 2;
+    if(st>=.8) return 1;
     return 0;
   };
   const levels={h:level('h'),m:level('m'),l:level('l')};
   const shares={};
   for(const b of BAND_KEYS) shares[b]=totalStrong?state.strong[b]/totalStrong:0;
   const maxScore=Math.max(state.smooth.h,state.smooth.m,state.smooth.l);
-  const multiBands=BAND_KEYS.filter(b=>levels[b]>0&&shares[b]>=.16).length;
+  const multiBands=BAND_KEYS.filter(b=>state.strength[b]>=.7&&shares[b]>=.16).length;
   const totalScore=state.smooth.h+state.smooth.m+state.smooth.l;
   const bestBand=BAND_KEYS
     .filter(b=>levels[b]>0)
@@ -630,31 +638,17 @@ function recognizeMotion(index,acc){
   /* 倒计时阶段只学习不进攻，别在开局第一下就误判。 */
   if(phase!=='fight') return false;
 
-  if(!state.armed){
-    state.idleTime+=1/60;
-    /* 回位判断用原始像素量，别用放大的分数，否则很难降下来。 */
-    const maxRaw=Math.max(state.strong.h,state.strong.m,state.strong.l);
-    const restLimit=Math.max(minPixels*1.2,state.trail.h*1.6,state.trail.m*1.6,state.trail.l*1.6);
-    state.rearmFrames=maxRaw<restLimit?state.rearmFrames+1:0;
-    if(state.rearmFrames>=3||state.idleTime>1.8){
-      state.armed=true;
-      state.frames=0; state.weakFrames=0; state.fullFrames=0; state.peak=0;
-      state.rearmFrames=0; state.idleTime=0;
-      state.hist=[{h:state.smooth.h,m:state.smooth.m,l:state.smooth.l}];
-    }
-    return false;
-  }
+  /* 出招后只锁半秒，不要求站定回位，免得一直动就一直打不出招。 */
+  if(state.lock>0) return false;
   state.sinceAttack+=1/60;
 
-  const spread=Math.max(state.smooth.h,state.smooth.m,state.smooth.l)/
-    Math.max(.001,Math.min(state.smooth.h,state.smooth.m,state.smooth.l));
-  const skillReady=multiBands>=3&&totalScore>=relTh*3&&spread<=3;
+  const skillReady=multiBands>=3;
   if(skillReady) state.fullFrames++;
   else state.fullFrames=Math.max(0,state.fullFrames-1);
 
   /* 全身发力先判技能，别让普通拳脚抢在前面。 */
   if(skillReady&&state.fullFrames>=4&&meter[index]>=100&&doSignature(index)){
-    state.armed=false;
+    state.lock=.5;
     state.frames=0; state.weakFrames=0; state.fullFrames=0; state.peak=0;
     state.rearmFrames=0; state.idleTime=0; state.sinceAttack=0;
     state.last='skill';
@@ -669,7 +663,7 @@ function recognizeMotion(index,acc){
     {band:'m',type:'heavy'},
     {band:'l',type:'kick'}
   ].filter(b=>levels[b.band]>0)
-   .sort((a,b)=>state.smooth[b.band]-state.smooth[a.band]);
+   .sort((a,b)=>state.strength[b.band]-state.strength[a.band]);
   if(!bands.length){
     pushGestureWindow(state,null,0);
     state.peak*=.97;
@@ -681,11 +675,11 @@ function recognizeMotion(index,acc){
   if(dominantLevel>0) state.peak=Math.max(state.peak,state.smooth[dominant.band]);
   else state.peak*=.97;
   const strongPick=topOf(state.strongHist,2);
-  const weakPick=topOf(state.weakHist,3);
+  const weakPick=topOf(state.weakHist,4);
 
   const fire=(type)=>{
     if(!doCameraAttack(index,type)) return false;
-    state.armed=false;
+    state.lock=.5;
     state.frames=0; state.weakFrames=0; state.fullFrames=0; state.peak=0;
     state.strongHist=[]; state.weakHist=[];
     state.rearmFrames=0; state.idleTime=0; state.sinceAttack=0;
@@ -694,8 +688,8 @@ function recognizeMotion(index,acc){
     state.pending=null;
     return true;
   };
-  if(!skillHold&&strongPick&&state.peak>=relTh*.92&&fire(strongPick)) return true;
-  if(!skillHold&&weakPick&&state.peak>=relTh*.62&&fire(weakPick)) return true;
+  if(!skillHold&&strongPick&&fire(strongPick)) return true;
+  if(!skillHold&&weakPick&&fire(weakPick)) return true;
   /* 被打中、上一招还没收完的时候，把这次意图留住，恢复的瞬间就出招。 */
   if(!skillHold&&state.pending&&state.pending.ttl>0){
     state.pending.ttl--;
@@ -901,28 +895,25 @@ function drawCamera(){
       ['p1h',24,H-102,180,'#b8ff5a'],['p1m',24,H-68,180,'#ffd45a'],['p1l',24,H-34,180,'#4fe3ff'],
       ['p2h',W-204,H-102,180,'#ff4fa3'],['p2m',W-204,H-68,180,'#ffd45a'],['p2l',W-204,H-34,180,'#4fe3ff']
     ];
-    const relTh=sensCurve(sensitivity,'rel');
     for(const [key,x,y,w,color] of bars){
       const side=key.slice(0,2), band=key.slice(2);
       const st=gesture[side];
-      const value=st?st.smooth[band]:0;
-      const scale=relTh*3;
+      const value=st?(st.strength[band]||0):0;
       ctx.fillStyle='#05050a99'; ctx.fillRect(x,y,w,12);
-      ctx.fillStyle=color; ctx.fillRect(x,y,w*clamp(value/scale,0,1),12);
-      ctx.fillStyle='#ffffff55';
-      ctx.fillRect(x+w/3,y,2,12);
+      ctx.fillStyle=value>=1?'#ffffff':color;
+      ctx.fillRect(x,y,w*clamp(value,0,1),12);
       ctx.fillStyle='#ffffffaa';
-      ctx.fillRect(x+w*clamp(relTh/scale,0,1),y-3,2,18);
+      ctx.fillRect(x+w-2,y-3,2,18);
       ctx.strokeStyle='#ffffff33'; ctx.strokeRect(x,y,w,12);
       ctx.font='10px "Courier New",monospace';
       ctx.fillStyle='#ffffff88';
-      ctx.fillText(Math.round(value/relTh*100)+'%',x+w+8,y+10);
+      ctx.fillText(Math.round(Math.min(150,value*100))+'%',x+w+8,y+10);
     }
     ctx.save();
     ctx.textAlign='center';
     ctx.font='12px "Courier New",monospace';
     ctx.fillStyle='rgba(255,255,255,.72)';
-    ctx.fillText('大幅挥拳 / 重击 / 踢腿才触发 · 出招后回到原位即可继续',W/2,140);
+    ctx.fillText('能量条满格就出招：手在上格出拳、中格重击、下格踢腿，三格一起亮是技能',W/2,140);
     ctx.font='10px "Courier New",monospace';
     ctx.fillStyle=gesture.p1.armed?'#b8ff5a':'#ffd45a';
     ctx.fillText(gesture.p1.armed?'1P 动作就绪':'1P 回到原位后可继续',playerCount===1?W/2:W*.27,H-112);
@@ -1263,7 +1254,7 @@ document.addEventListener('pointerdown',()=>{
   if(!muted&&phase!=='idle'&&!resultShown) startMusic();
 },true);
 document.addEventListener('keydown',e=>{
-  if(mode!=='demo'||phase!=='fight') return;
+  if((mode!=='demo'&&mode!=='camera')||phase!=='fight') return;
   const key=e.key.toLowerCase();
   if(['a','d','w','s','f','p','arrowleft','arrowright','arrowup','arrowdown'].includes(key)) e.preventDefault();
   if(key==='a') doPunch(0);
