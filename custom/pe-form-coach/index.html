@@ -168,7 +168,7 @@ const EXERCISES = {
   raise: {
     name:'侧平举', target:10, sub:'手臂抬到肩高',
     tips:['双手从体侧慢慢抬起','抬到与肩同高，手臂伸直','停顿一下再放下，不要耸肩'],
-    checks:['手臂抬到肩高','手臂保持伸直','没有耸肩']
+    checks:['手臂抬到肩高','手臂保持伸直','身体保持直立']
   }
 };
 
@@ -192,7 +192,8 @@ function makeRepState(){
 }
 
 /* ---------------- 几何工具 ---------------- */
-function P(i){ const l = landmarks && landmarks[i]; return l ? { x:(1-l.x)*W, y:l.y*H, v:l.visibility ?? 1 } : null; }
+/* 判定用未经镜像的坐标，画面里再左右翻转，免得左右动作判断反掉。 */
+function P(i){ const l = landmarks && landmarks[i]; return l ? { x:l.x*W, y:l.y*H, v:l.visibility ?? 1 } : null; }
 function dist(a,b){ return Math.hypot(a.x-b.x, a.y-b.y); }
 function mid(a,b){ return { x:(a.x+b.x)/2, y:(a.y+b.y)/2 }; }
 function angle(a,b,c){
@@ -252,8 +253,8 @@ function evaluate(){
 
   if (exerciseKey === 'knee') {
     const hipY = mid(P(23),P(24)).y;
-    const kl = P(25).y < P(23).y - bh*0.02;
-    const kr = P(26).y < P(24).y - bh*0.02;
+    const kl = P(25).y < P(23).y + bh*0.02;
+    const kr = P(26).y < P(24).y + bh*0.02;
     const lean = leanDeg();
     const side = kl ? 'L' : kr ? 'R' : '';
     const kneeAbove = kl || kr;
@@ -302,21 +303,22 @@ function evaluate(){
     const sh = mid(P(11),P(12));
     const lv = Math.abs(P(15).y - P(11).y) < bh*0.08 && P(15).x < P(11).x - bh*0.05;
     const rv = Math.abs(P(16).y - P(12).y) < bh*0.08 && P(16).x > P(12).x + bh*0.05;
-    const le = angle(P(13),P(15),P(11));
-    const re = angle(P(14),P(16),P(12));
+    /* 肘部角度：肩—肘—腕，伸直时接近 180°。 */
+    const le = angle(P(11),P(13),P(15));
+    const re = angle(P(12),P(14),P(16));
     const straight = Math.min(le,re) > 150;
-    const shrug = Math.min(P(15).y,P(16).y) < sh.y - bh*0.22;
-    out.metrics = [['手臂高度', lv&&rv?'与肩同高':'未到肩高'], ['肘部角度', Math.round(Math.min(le,re))+'°'], ['耸肩', shrug?'有':'无']];
-    out.checks = [lv && rv, straight, !shrug];
-    const bothUp = lv && rv && !shrug;
+    const lean = leanDeg();
+    out.metrics = [['手臂高度', lv&&rv?'与肩同高':'未到肩高'], ['肘部角度', Math.round(Math.min(le,re))+'°'], ['身体前倾', Math.round(lean)+'°']];
+    out.checks = [lv && rv, straight, lean < 20];
+    const bothUp = lv && rv && straight;
     const armsDown = P(15).y > P(11).y + bh*0.10 && P(16).y > P(12).y + bh*0.10;
     if (st.phase === 'idle' && armsDown) st.phase = 'down';
     if (st.phase === 'down' && bothUp) { st.phase = 'up'; st.holdStart = now; }
     if (st.phase === 'up') {
       if (!straight) out.issues.push('手臂伸直，肘部别弯');
-      if (shrug) out.issues.push('放松肩膀，不要耸肩');
+      if (lean >= 20) out.issues.push('身体保持直立，别后仰');
       if (now - st.holdStart > 320) {
-        finishRep({ arms: bothUp, feet: straight, back: !shrug }, out.issues);
+        finishRep({ arms: bothUp, feet: straight, back: lean < 20 }, out.issues);
         st.phase = 'down'; st.holdStart = 0; out.counted = true;
       }
     }
@@ -541,8 +543,8 @@ function demoLandmarks(t, key){
     put(13,.38,.5); put(14,.62,.5);
     put(15,.36,.6); put(16,.64,.6);
     put(23,.46,.62); put(24,.54,.62);
-    put(25,.46,.76-.14*lift); put(26,.54,.76);
-    put(27,.46,.90-.06*lift); put(28,.54,.90);
+    put(25,.46,.76-.18*lift); put(26,.54,.76);
+    put(27,.46,.90-.10*lift); put(28,.54,.90);
   } else if (key==='squat'){
     const down=(Math.sin(ph-Math.PI/2)+1)/2;
     shoulderY=.42+.10*down;
@@ -555,8 +557,10 @@ function demoLandmarks(t, key){
   } else {
     const up=(Math.sin(ph)+1)/2;
     put(11,.44,.42); put(12,.56,.42);
-    put(13,.36,.48+.12*(1-up)); put(14,.64,.48+.12*(1-up));
-    put(15,.32,.60-.18*up); put(16,.68,.60-.18*up);
+    /* 手臂伸直：肘部落在肩和手腕的连线上。 */
+    const wy=.60-.18*up;
+    put(13,(.44+.32)/2, (.42+wy)/2); put(14,(.56+.68)/2, (.42+wy)/2);
+    put(15,.32,wy); put(16,.68,wy);
     put(23,.46,.62); put(24,.54,.62);
     put(25,.46,.76); put(26,.54,.76);
     put(27,.46,.90); put(28,.54,.90);

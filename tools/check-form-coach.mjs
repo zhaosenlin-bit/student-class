@@ -26,8 +26,18 @@ try {
   await sleep(9000);
   const squat = await cdp.evaluate(`({reps:session.reps,scores:session.scores.slice(0,4)})`);
 
+  await cdp.evaluate(`selectExercise('knee')`);
+  await sleep(8000);
+  const knee = await cdp.evaluate(`({reps:session.reps,scores:session.scores.slice(0,4)})`);
+
+  await cdp.evaluate(`selectExercise('raise')`);
+  await sleep(9000);
+  const raise = await cdp.evaluate(`({reps:session.reps,scores:session.scores.slice(0,4)})`);
+
   console.log('jackStart', jack0, 'jack', JSON.stringify(jack));
   console.log('squat', JSON.stringify(squat));
+  console.log('knee', JSON.stringify(knee));
+  console.log('raise', JSON.stringify(raise));
 
   /* 摄像头链路：假摄像头里没有人，但姿态模型必须能初始化并持续运行。 */
   await cdp.goto(URL + '?cb=' + Date.now() + '&cam=1');
@@ -58,6 +68,8 @@ try {
   if (jack.reps < 1) problems.push('jumping jack never counted');
   if (!jack.scores.length || jack.scores.some((s) => !(s > 0 && s <= 100))) problems.push('bad jack scores ' + JSON.stringify(jack.scores));
   if (squat.reps < 1) problems.push('squat never counted');
+  if (knee.reps < 1) problems.push('high knee never counted');
+  if (raise.reps < 1) problems.push('lateral raise never counted');
   if (cam.mode !== 'camera' || !cam.poseReady) problems.push('camera/pose not started: ' + JSON.stringify(cam));
   if (/无法|不可用/.test(cam.pill)) problems.push('camera failed: ' + cam.pill);
   if (!(cam.poseFrames > 3)) problems.push('pose produced no results: ' + cam.poseFrames);

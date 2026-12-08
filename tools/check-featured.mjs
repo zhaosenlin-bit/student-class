@@ -3,7 +3,7 @@ import { connect, sleep } from './cdp2.mjs';
 const cdp = await connect(Number(process.env.CDP_PORT || 9333));
 const problems = [];
 try {
-  await cdp.goto('http://127.0.0.1:4180/?cb=' + Date.now());
+  await cdp.goto((process.env.SITE_URL || 'http://127.0.0.1:4180/') + '?cb=' + Date.now());
   await sleep(4000);
   const out = await cdp.evaluate(`(async () => {
     const cards = [...document.querySelectorAll('.featured-card')];
