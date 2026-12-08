@@ -109,6 +109,7 @@
         <p>用摄像头识别身体关键点，实时判断动作是否到位：开合跳、高抬腿、深蹲、侧平举。<br>画面只在本机处理，不上传、不保存。建议退到能拍到全身的位置。</p>
         <button class="btn" id="startCam">打开摄像头开始</button>
         <button class="btn alt" id="startDemo">无摄像头演示</button>
+        <p id="camHint" style="margin:10px 0 0;font-size:11px;color:#8aa3b4"></p>
         <p style="margin-top:10px;font-size:10px;color:#5f7787">版本 2026-12-08-a</p>
       </div>
     </div>
@@ -570,10 +571,27 @@ function demoLandmarks(t, key){
 
 /* ---------------- 摄像头与启动 ---------------- */
 async function startCamera(){
+  const hint = $('#camHint');
+  const say = (text, good) => { hint.textContent = text; hint.style.color = good ? '#b8ff5a' : '#ffd45a'; };
+  /* 预览框是沙箱 iframe，浏览器会拦摄像头；摄像头版必须在新窗口打开。 */
+  if (window.self !== window.top) { openDirect(); return; }
+  if (!window.isSecureContext) { say('摄像头需要 HTTPS 或 localhost 才能打开'); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    say('当前浏览器不支持摄像头接口，请使用最新版 Chrome / Edge');
+    return;
+  }
+  say('正在请求摄像头权限…');
   try{
     video = video || document.createElement('video');
     video.muted = true; video.playsInline = true;
-    const stream = await navigator.mediaDevices.getUserMedia({ video:{ width:{ideal:1280}, height:{ideal:720}, facingMode:'user' }, audio:false });
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video:{ width:{ideal:1280}, height:{ideal:720}, facingMode:'user' }, audio:false });
+    } catch (first) {
+      if (first && first.name === 'OverconstrainedError') {
+        stream = await navigator.mediaDevices.getUserMedia({ video:true, audio:false });
+      } else throw first;
+    }
     video.srcObject = stream;
     await video.play();
     if (!pose){
@@ -584,10 +602,33 @@ async function startCamera(){
     mode = 'camera';
     $('#camPill').textContent = '摄像头已连接';
     $('#camPill').classList.add('on');
+    say('摄像头已连接，站远一点让全身进入画面', true);
     begin();
   }catch(e){
+    const name = e && e.name;
     $('#camPill').textContent = '摄像头不可用';
-    setFeedback('无法打开摄像头，可以使用「无摄像头演示」', 'warn');
+    const messages = {
+      NotAllowedError:'摄像头权限被拒绝：点击地址栏右侧的摄像头图标，选择“允许”后重试',
+      NotFoundError:'没有检测到摄像头设备，请检查摄像头是否接好',
+      NotReadableError:'摄像头被其他程序占用，先关掉会议软件或相机应用再重试',
+      SecurityError:'浏览器安全策略拦截了摄像头，请在新窗口打开本课件',
+      AbortError:'摄像头启动被中断，请重试'
+    };
+    say(messages[name] || ('无法打开摄像头：' + (e && (e.message || e.name) || '未知错误')));
+  }
+}
+function openDirect(){
+  const u = new URL(location.href);
+  u.searchParams.set('direct', String(Date.now()));
+  const win = window.open(u.href, '_blank');
+  const hint = $('#camHint');
+  if (win) {
+    try { win.opener = null; } catch(e) {}
+    hint.textContent = '已在新窗口打开摄像头版，请在新窗口里允许摄像头。';
+    hint.style.color = '#b8ff5a';
+  } else {
+    hint.textContent = '浏览器拦截了新窗口，请复制课件地址在新标签页打开。';
+    hint.style.color = '#ffd45a';
   }
 }
 function startDemo(){
@@ -621,6 +662,16 @@ renderExList();
 selectExercise('jack');
 resize();
 setInterval(()=>{ if (!running) drawFrame(); drawRef(); }, 120);
+
+/* 预览框里先把按钮改成“新窗口打开”，避免用户以为摄像头坏了。 */
+if (window.self !== window.top) {
+  $('#startCam').textContent = '在新窗口打开摄像头版';
+  $('#camHint').textContent = '当前在课件库预览框里，浏览器会拦截摄像头。点击上面的按钮在新窗口打开。';
+  $('#camHint').style.color = '#ffd45a';
+}
+if (new URLSearchParams(location.search).has('direct')) {
+  setTimeout(startCamera, 400);
+}
 </script>
 </body>
 </html>
