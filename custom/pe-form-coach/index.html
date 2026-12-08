@@ -1,0 +1,622 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>动作规范 AI 教练 · 体育课堂互动</title>
+<style>
+  :root{
+    --bg:#0a0f14;--panel:#111a22;--panel2:#16222c;--line:#26394a;--ink:#eef6fa;--muted:#8aa3b4;
+    --lime:#b8ff5a;--cyan:#4fe3ff;--amber:#ffd45a;--pink:#ff6aa8;--bad:#ff7a7a;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;overflow:hidden;background:var(--bg);color:var(--ink);font:14px/1.55 "PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+  button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+  .app{display:grid;grid-template-columns:270px minmax(0,1fr) 310px;grid-template-rows:56px minmax(0,1fr);height:100dvh}
+  header{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:0 16px;border-bottom:1px solid var(--line);background:#0c141b;z-index:20}
+  header h1{font-size:16px;margin:0;letter-spacing:.04em}
+  header .tag{font-size:10px;letter-spacing:.16em;color:var(--lime)}
+  header .spacer{flex:1}
+  .pill{padding:5px 10px;border:1px solid #2b4655;border-radius:99px;font-size:11px;color:#a9c2cf;background:#0d1a22}
+  .pill.on{border-color:var(--lime);color:var(--lime)}
+  aside{background:var(--panel);overflow:auto;min-width:0;z-index:10}
+  aside.left{border-right:1px solid var(--line);padding:12px}
+  aside.right{border-left:1px solid var(--line);padding:12px}
+  .section-title{font-size:10px;letter-spacing:.17em;color:var(--muted);margin:2px 0 8px}
+  .ex{display:block;width:100%;text-align:left;padding:9px 10px;border:1px solid transparent;border-radius:8px;margin-bottom:7px;background:#0f1b24}
+  .ex:hover{background:#14242f}
+  .ex.active{border-color:var(--lime);background:#152a20}
+  .ex b{display:block;font-size:13px}
+  .ex small{display:block;color:var(--muted);font-size:10px;margin-top:2px}
+  .ex .goal{float:right;color:var(--cyan);font-size:10px}
+  .mini{width:100%;aspect-ratio:1/1;background:#0b151c;border:1px solid var(--line);border-radius:8px;margin:8px 0 10px}
+  .stage{position:relative;min-width:0;overflow:hidden;background:#05080b}
+  #view{position:absolute;inset:0;width:100%;height:100%}
+  .overlay-top{position:absolute;left:14px;top:12px;z-index:5;display:flex;gap:8px;align-items:center}
+  .overlay-top .big{font-size:12px;letter-spacing:.1em;color:#cfe3ea}
+  .hud{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:6;display:flex;gap:10px}
+  .hud .card{min-width:96px;padding:8px 14px;border:1px solid #2b4655;border-radius:10px;background:#081119e0;text-align:center;backdrop-filter:blur(6px)}
+  .hud b{display:block;font-size:22px;line-height:1.1;color:var(--lime)}
+  .hud span{font-size:9px;letter-spacing:.14em;color:#8fa9b5}
+  .phase{position:absolute;left:50%;bottom:86px;transform:translateX(-50%);z-index:6;padding:6px 14px;border-radius:99px;background:#081119d9;border:1px solid #2b4655;font-size:12px;color:#cfe3ea}
+  .feedback{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);z-index:6;max-width:80%;padding:10px 18px;border-radius:10px;background:#081119ee;border:1px solid #33505f;font-size:13px;text-align:center;opacity:0;transition:opacity .2s}
+  .feedback.show{opacity:1}
+  .feedback.good{border-color:var(--lime);color:var(--lime)}
+  .feedback.warn{border-color:var(--amber);color:var(--amber)}
+  .start-screen{position:absolute;inset:0;z-index:12;display:grid;place-items:center;background:radial-gradient(circle at 50% 30%,#13252e,#05080b 70%)}
+  .start-screen.hide{display:none}
+  .start-card{width:min(560px,88%);text-align:center;padding:26px 26px 22px;border:1px solid #2b4655;border-radius:16px;background:#0b151ce8}
+  .start-card h2{margin:0 0 8px;font-size:26px;letter-spacing:.04em}
+  .start-card p{color:#a8bcc7;font-size:12px;line-height:1.8;margin:0 0 16px}
+  .btn{display:inline-block;padding:11px 20px;border-radius:9px;background:var(--lime);color:#07120a;font-weight:700;font-size:14px;margin:0 5px 8px}
+  .btn.alt{background:#16303c;color:#cfe3ea;border:1px solid #2f5364}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .score-ring{position:relative;display:grid;place-items:center;width:120px;height:120px;margin:0 auto 10px}
+  .score-ring svg{transform:rotate(-90deg)}
+  .score-ring b{position:absolute;font-size:30px;color:var(--lime)}
+  .score-ring span{position:absolute;margin-top:52px;font-size:9px;letter-spacing:.14em;color:#8fa9b5}
+  .kv{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px dashed #1e323f;font-size:11px}
+  .kv b{color:#dff3f6}
+  .kv span{color:#8fa9b5}
+  .check{display:flex;gap:8px;align-items:flex-start;padding:6px 8px;border-radius:6px;font-size:11px;margin-bottom:5px;background:#0f1b24}
+  .check i{flex:none;width:14px;height:14px;border-radius:50%;margin-top:2px;background:#26394a;display:grid;place-items:center;font-style:normal;font-size:9px;color:#0a0f14}
+  .check.ok i{background:var(--lime)}
+  .check.bad i{background:var(--bad)}
+  .check.bad{background:#221318}
+  .issue{font-size:11px;color:#ffc3c3;padding:3px 0}
+  .controls{display:flex;gap:8px;margin-top:10px}
+  .controls button{flex:1;padding:9px 0;border-radius:8px;border:1px solid #2b4655;background:#0f1a23;font-size:12px;color:#cfe3ea}
+  .controls button.primary{background:var(--lime);color:#07120a;border-color:var(--lime);font-weight:700}
+  .result-card{padding:18px;border:1px solid #2b4655;border-radius:12px;background:#0b151c}
+  .result-card h3{margin:0 0 10px;font-size:18px}
+  @media(max-width:1000px){.app{grid-template-columns:1fr;grid-template-rows:52px minmax(0,1fr)}aside{display:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>动作规范 AI 教练</h1>
+    <span class="tag">POSE COACH</span>
+    <span class="spacer"></span>
+    <span class="pill" id="camPill">摄像头未连接</span>
+    <span class="pill" id="fpsPill">— FPS</span>
+  </header>
+
+  <aside class="left">
+    <div class="section-title">动作库</div>
+    <div id="exList"></div>
+    <div class="section-title" style="margin-top:12px">参考动作</div>
+    <canvas class="mini" id="refCanvas" width="240" height="240"></canvas>
+    <div class="section-title">动作要领</div>
+    <div id="exTips" style="font-size:11px;color:#a8bcc7;line-height:1.8"></div>
+  </aside>
+
+  <main class="stage">
+    <canvas id="view"></canvas>
+    <div class="overlay-top"><span class="big" id="exName">开合跳</span><span class="pill" id="modePill">待开始</span></div>
+    <div class="hud">
+      <div class="card"><b id="hudReps">0</b><span>次数</span></div>
+      <div class="card"><b id="hudTarget">10</b><span>目标</span></div>
+      <div class="card"><b id="hudScore">—</b><span>本次评分</span></div>
+    </div>
+    <div class="phase" id="phaseText">站到画面里，让全身进入镜头</div>
+    <div class="feedback" id="feedback"></div>
+
+    <div class="start-screen" id="startScreen">
+      <div class="start-card">
+        <h2>动作规范 AI 教练</h2>
+        <p>用摄像头识别身体关键点，实时判断动作是否到位：开合跳、高抬腿、深蹲、侧平举。<br>画面只在本机处理，不上传、不保存。建议退到能拍到全身的位置。</p>
+        <button class="btn" id="startCam">打开摄像头开始</button>
+        <button class="btn alt" id="startDemo">无摄像头演示</button>
+        <p style="margin-top:10px;font-size:10px;color:#5f7787">版本 2026-12-08-a</p>
+      </div>
+    </div>
+  </main>
+
+  <aside class="right">
+    <div class="section-title">实时评分</div>
+    <div class="score-ring">
+      <svg width="120" height="120"><circle cx="60" cy="60" r="52" fill="none" stroke="#1d303c" stroke-width="10"/><circle id="ring" cx="60" cy="60" r="52" fill="none" stroke="#b8ff5a" stroke-width="10" stroke-linecap="round" stroke-dasharray="327" stroke-dashoffset="327"/></svg>
+      <b id="ringScore">—</b><span>规范度</span>
+    </div>
+    <div id="metrics"></div>
+    <div class="section-title" style="margin-top:12px">动作要点</div>
+    <div id="checks"></div>
+    <div class="section-title" style="margin-top:12px">需要改进</div>
+    <div id="issues" style="font-size:11px;color:#8fa9b5">还没开始</div>
+    <div class="controls">
+      <button class="primary" id="ctrlMain">开始</button>
+      <button id="ctrlReset">重置</button>
+    </div>
+  </aside>
+</div>
+
+<script src="./vendor/pose/pose.js"></script>
+<script>
+const $ = (s) => document.querySelector(s);
+const view = $('#view');
+const ctx = view.getContext('2d');
+const refCanvas = $('#refCanvas');
+const rctx = refCanvas.getContext('2d');
+let W = 0, H = 0;
+
+const LM = { nose:0, ls:11, rs:12, le:13, re:14, lw:15, rw:16, lh:23, rh:24, lk:25, rk:26, la:27, ra:28, lheel:29, rheel:30 };
+const CONNECTIONS = [
+  [11,12],[11,13],[13,15],[12,14],[14,16],
+  [11,23],[12,24],[23,24],
+  [23,25],[25,27],[24,26],[26,28],
+  [27,29],[29,31],[28,30],[30,32]
+];
+
+const EXERCISES = {
+  jack: {
+    name:'开合跳', target:10, sub:'手脚同步开合',
+    tips:['双脚并拢、双手自然下垂开始','起跳时双脚分开超过肩宽，双手举过头顶','落地回到并拢，手臂放下算一次'],
+    checks:['双手举过头顶','双脚分开够宽','落地收回并拢']
+  },
+  knee: {
+    name:'高抬腿', target:20, sub:'左右交替抬膝',
+    tips:['上身保持直立，不要后仰','膝盖抬到髋部以上','左右交替，落地轻，手臂自然摆动'],
+    checks:['膝盖高于髋部','上身保持直立','左右交替完成']
+  },
+  squat: {
+    name:'深蹲', target:10, sub:'屈髋屈膝下蹲',
+    tips:['双脚与肩同宽，脚尖略外展','下蹲到大腿接近水平，膝盖不超过脚尖太多','背部挺直，膝盖不要内扣'],
+    checks:['蹲得足够深','膝盖没有内扣','背部保持直立']
+  },
+  raise: {
+    name:'侧平举', target:10, sub:'手臂抬到肩高',
+    tips:['双手从体侧慢慢抬起','抬到与肩同高，手臂伸直','停顿一下再放下，不要耸肩'],
+    checks:['手臂抬到肩高','手臂保持伸直','没有耸肩']
+  }
+};
+
+let exerciseKey = 'jack';
+let mode = 'idle';      // idle | camera | demo
+let running = false;
+let pose = null;
+let video = null;
+let frameCanvas = null, frameCtx = null;
+let landmarks = null;
+let lastFrame = 0, fps = 0, fpsAt = 0, frames = 0;
+let lastGoodAt = 0;
+let started = 0;
+let repState = null;
+let session = { reps:0, scores:[], issues:{}, done:false };
+let flashMsg = '', flashUntil = 0;
+let smooth = {};
+
+function makeRepState(){
+  return { phase:'idle', holdStart:0, topIssues:[], minKnee:999, minDrop:0, baseHip:null, maxLean:0, lastSide:'', cooldownUntil:0, downAt:0 };
+}
+
+/* ---------------- 几何工具 ---------------- */
+function P(i){ const l = landmarks && landmarks[i]; return l ? { x:(1-l.x)*W, y:l.y*H, v:l.visibility ?? 1 } : null; }
+function dist(a,b){ return Math.hypot(a.x-b.x, a.y-b.y); }
+function mid(a,b){ return { x:(a.x+b.x)/2, y:(a.y+b.y)/2 }; }
+function angle(a,b,c){
+  const v1 = { x:a.x-b.x, y:a.y-b.y }, v2 = { x:c.x-b.x, y:c.y-b.y };
+  const d = v1.x*v2.x + v1.y*v2.y;
+  const m = Math.hypot(v1.x,v1.y)*Math.hypot(v2.x,v2.y) || 1;
+  return Math.acos(Math.max(-1,Math.min(1,d/m)))*180/Math.PI;
+}
+function bodyHeight(){
+  const s = mid(P(LM.ls),P(LM.rs)), a = mid(P(LM.la),P(LM.ra));
+  return Math.max(80, dist(s,a));
+}
+function allVisible(ids){ return ids.every(i=>{ const p=P(i); return p && p.v > .45; }); }
+function leanDeg(){
+  const s = mid(P(LM.ls),P(LM.rs)), h = mid(P(LM.lh),P(LM.rh));
+  const dx = s.x-h.x, dy = s.y-h.y;
+  return Math.abs(Math.atan2(dx,-dy)*180/Math.PI);
+}
+
+/* ---------------- 动作判定 ---------------- */
+function evaluate(){
+  if (!landmarks || landmarks.length < 33 || session.done) return null;
+  if (!allVisible([11,12,23,24,25,26,27,28])) {
+    setPhase('请退后一点，让全身进入画面');
+    return null;
+  }
+  const st = repState;
+  const bh = bodyHeight();
+  const now = performance.now();
+  const out = { checks:[false,false,false], metrics:[], feedback:'', issues:[] };
+
+  if (exerciseKey === 'jack') {
+    const sh = mid(P(11),P(12));
+    const hip = mid(P(23),P(24));
+    const hipW = dist(P(23),P(24));
+    const ankD = dist(P(27),P(28));
+    const wristTop = Math.min(P(15).y,P(16).y);
+    const armsUp = wristTop < sh.y - bh*0.10;
+    const armsDown = wristTop > sh.y + bh*0.06;
+    const wide = ankD > hipW*1.45;
+    const together = ankD < hipW*1.22;
+    out.metrics = [['双脚间距', Math.round(ankD/hipW*100)+'% 肩宽'], ['手的高度', armsUp?'已过头顶':armsDown?'已放下':'在中间'], ['完成度', st.phase==='out'?'展开中':'准备']];
+    out.checks = [armsUp, wide, together];
+    if (st.phase === 'idle' && armsDown && together) st.phase = 'in';
+    if (st.phase === 'in' && armsUp && wide) { st.phase = 'out'; st.wideOk = true; st.armsOk = true; }
+    if (st.phase === 'out') {
+      if (!armsUp) out.issues.push('手臂再举高一点');
+      if (!wide) out.issues.push('双脚再分开一些');
+      if (armsDown && together) {
+        st.phase = 'in';
+        finishRep({ arms: st.armsOk !== false, feet: st.wideOk !== false, back: true }, out.issues);
+        out.counted = true;
+      }
+    }
+    if (st.phase === 'in' && !(armsDown && together)) out.issues.push('准备：双脚并拢、双手放下');
+  }
+
+  if (exerciseKey === 'knee') {
+    const hipY = mid(P(23),P(24)).y;
+    const kl = P(25).y < P(23).y - bh*0.02;
+    const kr = P(26).y < P(24).y - bh*0.02;
+    const lean = leanDeg();
+    const side = kl ? 'L' : kr ? 'R' : '';
+    const kneeAbove = kl || kr;
+    out.metrics = [['抬膝高度', kneeAbove?`高于髋部 ${Math.round(Math.abs((kl?P(25).y:P(26).y)-hipY))}px`:'还未达到'], ['身体前后倾', Math.round(lean)+'°'], ['左右交替', st.lastSide?`上一侧 ${st.lastSide==='L'?'左':'右'}`:'—']];
+    out.checks = [kneeAbove, lean < 12, !!side && side !== st.lastSide];
+    if (kneeAbove && now > st.cooldownUntil) {
+      const alternated = side !== st.lastSide;
+      if (alternated) { st.lastSide = side; st.cooldownUntil = now + 420; finishRep({ arms:true, feet:true, back: lean<12 }, out.issues); out.counted = true; }
+      else out.issues.push('换另一条腿，左右交替');
+    }
+    if (!kneeAbove) out.issues.push('膝盖再抬高一点，要到髋部以上');
+    if (lean >= 12) out.issues.push('上身别后仰，保持直立');
+  }
+
+  if (exerciseKey === 'squat') {
+    const kl = angle(P(23),P(25),P(27));
+    const kr = angle(P(24),P(26),P(28));
+    const knee = (kl+kr)/2;
+    const lean = leanDeg();
+    const kneeOut = Math.abs(P(25).x-P(23).x) > bh*0.02 && Math.abs(P(26).x-P(24).x) > bh*0.02;
+    const hipY = mid(P(23),P(24)).y;
+    /* 正面摄像头量不到真实膝角，用髋部相对站立位置的下沉幅度判断深度。 */
+    if (st.baseHip == null || hipY < st.baseHip) st.baseHip = hipY;
+    if (st.phase === 'up' || st.phase === 'idle') st.baseHip = Math.min(st.baseHip, hipY);
+    const drop = (hipY - st.baseHip) / bh;
+    out.metrics = [['下蹲深度', Math.round(drop*100)+'% 身高'], ['膝盖角度（参考）', Math.round(knee)+'°'], ['背部前倾', Math.round(lean)+'°']];
+    out.checks = [drop >= 0.08, kneeOut, lean < 35];
+    if (st.phase === 'idle') st.phase = 'up';
+    if (st.phase === 'up' && drop > 0.10) { st.phase = 'down'; st.minDrop = drop; st.maxLean = lean; }
+    if (st.phase === 'down') {
+      st.minDrop = Math.max(st.minDrop || 0, drop);
+      st.maxLean = Math.max(st.maxLean, lean);
+      if (!kneeOut) out.issues.push('膝盖别内扣，朝脚尖方向打开');
+      if (lean >= 35) out.issues.push('背部别弯，挺胸下蹲');
+      if (drop < 0.04) {
+        const deep = st.minDrop >= 0.09;
+        if (!deep) out.issues.push('蹲得再深一点，大腿接近水平');
+        finishRep({ arms:true, feet:kneeOut, back: st.maxLean < 35 }, out.issues);
+        st.phase = 'up'; out.counted = true;
+      }
+    }
+    if (st.phase === 'up' && drop <= 0.08) out.issues.push('慢慢下蹲，髋部下沉到身高的 10% 左右');
+  }
+
+  if (exerciseKey === 'raise') {
+    const sh = mid(P(11),P(12));
+    const lv = Math.abs(P(15).y - P(11).y) < bh*0.08 && P(15).x < P(11).x - bh*0.05;
+    const rv = Math.abs(P(16).y - P(12).y) < bh*0.08 && P(16).x > P(12).x + bh*0.05;
+    const le = angle(P(13),P(15),P(11));
+    const re = angle(P(14),P(16),P(12));
+    const straight = Math.min(le,re) > 150;
+    const shrug = Math.min(P(15).y,P(16).y) < sh.y - bh*0.22;
+    out.metrics = [['手臂高度', lv&&rv?'与肩同高':'未到肩高'], ['肘部角度', Math.round(Math.min(le,re))+'°'], ['耸肩', shrug?'有':'无']];
+    out.checks = [lv && rv, straight, !shrug];
+    const bothUp = lv && rv && !shrug;
+    const armsDown = P(15).y > P(11).y + bh*0.10 && P(16).y > P(12).y + bh*0.10;
+    if (st.phase === 'idle' && armsDown) st.phase = 'down';
+    if (st.phase === 'down' && bothUp) { st.phase = 'up'; st.holdStart = now; }
+    if (st.phase === 'up') {
+      if (!straight) out.issues.push('手臂伸直，肘部别弯');
+      if (shrug) out.issues.push('放松肩膀，不要耸肩');
+      if (now - st.holdStart > 320) {
+        finishRep({ arms: bothUp, feet: straight, back: !shrug }, out.issues);
+        st.phase = 'down'; st.holdStart = 0; out.counted = true;
+      }
+    }
+    if (st.phase === 'down' && !bothUp) out.issues.push('把双手抬到与肩同高');
+  }
+
+  out.feedback = out.issues[0] || (out.counted ? '' : nextHint());
+  return out;
+}
+function nextHint(){
+  if (exerciseKey === 'jack') return repState.phase === 'out' ? '很好，收回双脚并放下手臂' : '双脚并拢，双手放下准备';
+  if (exerciseKey === 'knee') return '交替抬膝，膝盖要过髋';
+  if (exerciseKey === 'squat') return repState.phase === 'down' ? '继续蹲深一点，再站起来' : '慢慢下蹲，膝盖朝脚尖方向';
+  if (exerciseKey === 'raise') return repState.phase === 'up' ? '保持住，手臂伸直' : '双手从体侧抬起，到肩高';
+  return '';
+}
+function finishRep(ok, issues){
+  let score = 100;
+  if (!ok.arms) score -= 35;
+  if (!ok.feet) score -= 25;
+  if (!ok.back) score -= 20;
+  score = Math.max(20, score - issues.length*5);
+  session.reps += 1;
+  session.scores.push(score);
+  for (const msg of issues) session.issues[msg] = (session.issues[msg]||0)+1;
+  setFeedback(score >= 90 ? `很好！本次 ${score} 分` : score >= 75 ? `不错，${score} 分` : `注意动作，${score} 分`, score >= 75 ? 'good' : 'warn');
+  updateHud();
+  if (session.reps >= EXERCISES[exerciseKey].target) finishSession();
+}
+function finishSession(){
+  running = false;
+  session.done = true;
+  const avg = Math.round(session.scores.reduce((a,b)=>a+b,0)/Math.max(1,session.scores.length));
+  const top = Object.entries(session.issues).sort((a,b)=>b[1]-a[1]).slice(0,3);
+  $('#phaseText').textContent = '训练完成';
+  setFeedback(`完成 ${session.reps} 次，平均 ${avg} 分`, avg >= 85 ? 'good' : 'warn');
+  $('#issues').innerHTML = top.length
+    ? top.map(([msg,n])=>`<div class="issue">${msg}（${n} 次）</div>`).join('')
+    : '<div style="color:#b8ff5a">动作很规范，继续保持</div>';
+  $('#ctrlMain').textContent = '再来一组';
+}
+
+/* ---------------- 画面 ---------------- */
+function resize(){
+  const r = view.getBoundingClientRect();
+  const dpr = Math.min(2, devicePixelRatio||1);
+  view.width = Math.round(r.width*dpr); view.height = Math.round(r.height*dpr);
+  W = r.width; H = r.height;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  drawRef();
+}
+function drawFrame(){
+  const dpr = Math.min(2, devicePixelRatio||1);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,W,H);
+  if (mode === 'camera' && video && video.readyState >= 2) {
+    const vw = video.videoWidth, vh = video.videoHeight;
+    const scale = Math.max(W/vw, H/vh);
+    const dw = vw*scale, dh = vh*scale;
+    ctx.save();
+    ctx.translate(W,0); ctx.scale(-1,1);
+    ctx.drawImage(video,(W-dw)/2,(H-dh)/2,dw,dh);
+    ctx.restore();
+    ctx.fillStyle = 'rgba(4,8,12,.18)'; ctx.fillRect(0,0,W,H);
+  } else if (mode === 'demo') {
+    const g = ctx.createRadialGradient(W/2,H*.42,60,W/2,H*.42,W*.7);
+    g.addColorStop(0,'#12222c'); g.addColorStop(1,'#05080b');
+    ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+    ctx.strokeStyle = '#162833'; ctx.lineWidth = 1;
+    for (let x=0;x<W;x+=48){ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+    for (let y=0;y<H;y+=48){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+  } else {
+    ctx.fillStyle = '#05080b'; ctx.fillRect(0,0,W,H);
+  }
+  if (landmarks && mode !== 'idle') drawSkeleton(ctx, W, H, true);
+}
+function drawSkeleton(c, w, h, mirrored){
+  const pt = (i)=>{ const l = landmarks[i]; return l ? { x:(mirrored?1-l.x:l.x)*w, y:l.y*h, v:l.visibility??1 } : null; };
+  c.lineCap='round';
+  for (const [a,b] of CONNECTIONS){
+    const p = pt(a), q = pt(b);
+    if (!p||!q||p.v<.35||q.v<.35) continue;
+    c.strokeStyle = 'rgba(184,255,90,.85)'; c.lineWidth = 4;
+    c.beginPath(); c.moveTo(p.x,p.y); c.lineTo(q.x,q.y); c.stroke();
+  }
+  for (let i=0;i<33;i++){
+    const p = pt(i);
+    if (!p||p.v<.35) continue;
+    c.fillStyle = i%2 ? '#4fe3ff' : '#ffd45a';
+    c.beginPath(); c.arc(p.x,p.y,3.4,0,Math.PI*2); c.fill();
+  }
+}
+function drawRef(){
+  const r = refCanvas.getBoundingClientRect();
+  refCanvas.width = Math.round(r.width*2); refCanvas.height = Math.round(r.height*2);
+  rctx.setTransform(2,0,0,2,0,0);
+  rctx.clearRect(0,0,r.width,r.height);
+  const fake = demoLandmarks(performance.now()/1000, exerciseKey);
+  const saved = landmarks;
+  landmarks = fake;
+  drawSkeleton(rctx, r.width, r.height, false);
+  landmarks = saved;
+}
+
+/* ---------------- 主循环 ---------------- */
+let loopTimer = 0;
+async function frameLoop(now){
+  if (!running) return;
+  const dt = now - lastFrame;
+  lastFrame = now;
+  frames++;
+  if (now - fpsAt > 1000){ fps = Math.round(frames*1000/(now-fpsAt)); frames = 0; fpsAt = now; $('#fpsPill').textContent = fps+' FPS'; }
+
+  if (mode === 'camera' && pose && video && video.readyState >= 2 && now - loopTimer > 66) {
+    loopTimer = now;
+    /* 送小图给模型，识别更快；坐标是归一化的，画面大小不受影响。 */
+    if (!frameCanvas) { frameCanvas = document.createElement('canvas'); frameCanvas.width = 640; frameCanvas.height = 480; frameCtx = frameCanvas.getContext('2d'); }
+    frameCtx.drawImage(video, 0, 0, 640, 480);
+    try { await pose.send({ image: frameCanvas }); window.__poseErr=''; }
+    catch(e) { window.__poseErr = String(e && (e.message||e)); console.warn(e); }
+  } else if (mode === 'demo') {
+    landmarks = demoLandmarks(now/1000, exerciseKey);
+    afterLandmarks();
+  }
+  drawFrame();
+  if (running) requestAnimationFrame(frameLoop);
+}
+function afterLandmarks(){
+  const res = evaluate();
+  if (res) {
+    renderChecks(res.checks);
+    renderMetrics(res.metrics);
+    if (res.counted) setPhase('完成一次');
+    else if (res.feedback) setPhase(res.feedback);
+    if (res.issues.length) $('#issues').innerHTML = res.issues.map(m=>`<div class="issue">· ${m}</div>`).join('');
+  }
+  updateHud();
+}
+function onResults(results){
+  window.__poseFrames = (window.__poseFrames||0) + 1;
+  landmarks = results.poseLandmarks || null;
+  if (landmarks) afterLandmarks();
+  else setPhase('没有检测到人，请站到画面中间');
+}
+
+/* ---------------- HUD ---------------- */
+function updateHud(){
+  $('#hudReps').textContent = session.reps;
+  $('#hudTarget').textContent = EXERCISES[exerciseKey].target;
+  const last = session.scores.at(-1);
+  $('#hudScore').textContent = last ? last : '—';
+  const avg = session.scores.length ? Math.round(session.scores.reduce((a,b)=>a+b,0)/session.scores.length) : 0;
+  $('#ringScore').textContent = session.scores.length ? avg : '—';
+  $('#ring').style.strokeDashoffset = 327*(1-avg/100);
+  $('#ring').setAttribute('stroke', avg>=85?'#b8ff5a':avg>=70?'#ffd45a':'#ff7a7a');
+}
+function renderChecks(checks){
+  const names = EXERCISES[exerciseKey].checks;
+  $('#checks').innerHTML = names.map((n,i)=>{
+    const ok = checks[i];
+    return `<div class="check ${ok?'ok':'bad'}"><i>${ok?'✓':'!'}</i><span>${n}</span></div>`;
+  }).join('');
+}
+function renderMetrics(list){
+  $('#metrics').innerHTML = list.map(([k,v])=>`<div class="kv"><span>${k}</span><b>${v}</b></div>`).join('');
+}
+function setPhase(text){ $('#phaseText').textContent = text; }
+function setFeedback(text, kind){
+  const el = $('#feedback');
+  el.textContent = text;
+  el.className = 'feedback show ' + (kind||'');
+  clearTimeout(el._t);
+  el._t = setTimeout(()=>el.classList.remove('show'), 1800);
+}
+
+/* ---------------- 选择动作 ---------------- */
+function renderExList(){
+  $('#exList').innerHTML = Object.entries(EXERCISES).map(([key,ex])=>
+    `<button class="ex ${key===exerciseKey?'active':''}" data-ex="${key}"><span class="goal">${ex.target} 次</span><b>${ex.name}</b><small>${ex.sub}</small></button>`).join('');
+  document.querySelectorAll('[data-ex]').forEach(btn=>btn.onclick=()=>selectExercise(btn.dataset.ex));
+}
+function selectExercise(key){
+  exerciseKey = key;
+  const ex = EXERCISES[key];
+  $('#exName').textContent = ex.name;
+  $('#exTips').innerHTML = ex.tips.map(t=>`· ${t}`).join('<br>');
+  repState = makeRepState();
+  resetSession(false);
+  renderExList();
+  drawRef();
+  setPhase('站到画面里，让全身进入镜头');
+}
+function resetSession(stop=true){
+  session = { reps:0, scores:[], issues:{}, done:false };
+  repState = makeRepState();
+  updateHud();
+  $('#issues').textContent = '还没开始';
+  $('#ctrlMain').textContent = running ? '暂停' : '开始';
+  if (stop) setPhase('站到画面里，让全身进入镜头');
+}
+
+/* ---------------- 演示用骨骼 ---------------- */
+function demoLandmarks(t, key){
+  const arr = Array.from({length:33},()=>({x:.5,y:.5,z:0,visibility:1}));
+  const put=(i,x,y)=>arr[i]={x,y,z:0,visibility:1};
+  const cyc = t % 2.4;
+  const ph = cyc / 2.4 * Math.PI*2;
+  let hipY=.62, kneeY=.76, ankleY=.9, kneeX=.44, ankleX=.43;
+  let wristX=.36, wristY=.62, elbowX=.36, elbowY=.55;
+  let shoulderY=.42;
+  if (key==='jack'){
+    const up = (Math.sin(ph)+1)/2;
+    put(11,.44,.42); put(12,.56,.42);
+    put(13,.36-.02*up,.48-.06*up); put(14,.64+.02*up,.48-.06*up);
+    put(15,.34-.05*up,.60-.30*up); put(16,.66+.05*up,.60-.30*up);
+    put(23,.46,.62); put(24,.54,.62);
+    put(25,.46-.06*up,.76); put(26,.54+.06*up,.76);
+    put(27,.46-.14*up,.90); put(28,.54+.14*up,.90);
+  } else if (key==='knee'){
+    const lift=(Math.sin(ph)+1)/2;
+    put(11,.44,.42); put(12,.56,.42);
+    put(13,.38,.5); put(14,.62,.5);
+    put(15,.36,.6); put(16,.64,.6);
+    put(23,.46,.62); put(24,.54,.62);
+    put(25,.46,.76-.14*lift); put(26,.54,.76);
+    put(27,.46,.90-.06*lift); put(28,.54,.90);
+  } else if (key==='squat'){
+    const down=(Math.sin(ph-Math.PI/2)+1)/2;
+    shoulderY=.42+.10*down;
+    put(11,.44,shoulderY); put(12,.56,shoulderY);
+    put(13,.38,.5+.10*down); put(14,.62,.5+.10*down);
+    put(15,.36,.6+.10*down); put(16,.64,.6+.10*down);
+    put(23,.46,.62+.10*down); put(24,.54,.62+.10*down);
+    put(25,.44,.76); put(26,.56,.76);
+    put(27,.44,.90); put(28,.56,.90);
+  } else {
+    const up=(Math.sin(ph)+1)/2;
+    put(11,.44,.42); put(12,.56,.42);
+    put(13,.36,.48+.12*(1-up)); put(14,.64,.48+.12*(1-up));
+    put(15,.32,.60-.18*up); put(16,.68,.60-.18*up);
+    put(23,.46,.62); put(24,.54,.62);
+    put(25,.46,.76); put(26,.54,.76);
+    put(27,.46,.90); put(28,.54,.90);
+  }
+  return arr;
+}
+
+/* ---------------- 摄像头与启动 ---------------- */
+async function startCamera(){
+  try{
+    video = video || document.createElement('video');
+    video.muted = true; video.playsInline = true;
+    const stream = await navigator.mediaDevices.getUserMedia({ video:{ width:{ideal:1280}, height:{ideal:720}, facingMode:'user' }, audio:false });
+    video.srcObject = stream;
+    await video.play();
+    if (!pose){
+      pose = new Pose({ locateFile:(f)=>`./vendor/pose/${f}` });
+      pose.setOptions({ modelComplexity:0, smoothLandmarks:true, enableSegmentation:false, minDetectionConfidence:.5, minTrackingConfidence:.5 });
+      pose.onResults(onResults);
+    }
+    mode = 'camera';
+    $('#camPill').textContent = '摄像头已连接';
+    $('#camPill').classList.add('on');
+    begin();
+  }catch(e){
+    $('#camPill').textContent = '摄像头不可用';
+    setFeedback('无法打开摄像头，可以使用「无摄像头演示」', 'warn');
+  }
+}
+function startDemo(){
+  mode = 'demo';
+  $('#modePill').textContent = '演示模式';
+  begin();
+}
+function begin(){
+  $('#startScreen').classList.add('hide');
+  running = true;
+  session.done = false;
+  repState = makeRepState();
+  lastFrame = performance.now(); fpsAt = lastFrame; frames = 0;
+  $('#modePill').textContent = mode === 'demo' ? '演示模式' : '摄像头识别';
+  $('#ctrlMain').textContent = '暂停';
+  requestAnimationFrame(frameLoop);
+}
+
+/* ---------------- 绑定 ---------------- */
+$('#startCam').onclick = startCamera;
+$('#startDemo').onclick = startDemo;
+$('#ctrlMain').onclick = () => {
+  if (session.done){ resetSession(); begin(); return; }
+  if (!running){ running = true; lastFrame = performance.now(); $('#ctrlMain').textContent='暂停'; requestAnimationFrame(frameLoop); }
+  else { running = false; $('#ctrlMain').textContent='继续'; }
+};
+$('#ctrlReset').onclick = () => resetSession();
+addEventListener('resize', resize);
+
+renderExList();
+selectExercise('jack');
+resize();
+setInterval(()=>{ if (!running) drawFrame(); drawRef(); }, 120);
+</script>
+</body>
+</html>
