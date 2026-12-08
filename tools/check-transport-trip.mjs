@@ -2,7 +2,7 @@
 import { connect, sleep } from './cdp2.mjs';
 
 const PORT = Number(process.env.CDP_PORT || 9333);
-const URL = 'http://127.0.0.1:4180/courseware/geo-china-transport/index.html';
+const URL = process.env.COURSE_URL || 'http://127.0.0.1:4180/courseware/geo-china-transport/index.html';
 const problems = [];
 const cdp = await connect(PORT);
 try {
