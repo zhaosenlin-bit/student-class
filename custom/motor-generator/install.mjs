@@ -41,7 +41,8 @@ const copy = (from, to) => {
 const copied = [];
 for (const target of lessonTargets) {
   for (const id of ids) {
-    copy(path.join(here, `${id}.html`), path.join(target, `${id}.html`));
+    /* 静态站的入口统一是 courseware/<id>/index.html，不能平铺成 <id>.html。 */
+    copy(path.join(here, `${id}.html`), path.join(target, id, 'index.html'));
   }
   const bundle = path.join(target, `${mainId}.assets`);
   for (const id of subIds) {
