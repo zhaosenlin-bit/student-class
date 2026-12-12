@@ -136,6 +136,7 @@ const replaceInPages = (target, from, to) => {
 
 function catalogEntry(item, extra, coverExt = 'png') {
   const stages = item.stages && item.stages.length ? item.stages : ['通用'];
+  const packable = item.type === 'course' && item.downloadable !== false;
   const entry = {
     id: item.id,
     title: item.title,
@@ -158,8 +159,8 @@ function catalogEntry(item, extra, coverExt = 'png') {
     updatedAt: item.updatedAt || manifest.version,
     mode: 'free',
     publicationStatus: 'published',
-    downloadable: item.type === 'course',
-    canDownload: item.type === 'course',
+    downloadable: packable,
+    canDownload: packable,
     downloadReason: '',
     owned: true,
     accessible: true,
@@ -282,6 +283,8 @@ for (const item of manifest.items) {
       const bytes = fs.statSync(path.join(TARGETS[0], item.id, 'files', version.name)).size;
       extra.files.push({
         label: version.label,
+        platform: version.platform || '',
+        version: version.version || '',
         note: version.note || '',
         path: `courseware/${item.id}/files/${version.name}`,
         bytes,

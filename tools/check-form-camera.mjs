@@ -18,12 +18,19 @@ try {
   /* 顶层：自动进入摄像头模式 */
   await cdp.goto(URL + '?direct=1&cb=' + Date.now());
   await sleep(9000);
-  const direct = await cdp.evaluate(`({
-    mode, running, poseReady: !!pose, poseFrames: window.__poseFrames || 0,
-    poseErr: window.__poseErr || '', pill: document.getElementById('camPill').textContent,
-    hint: document.getElementById('camHint').textContent,
-    diag: document.getElementById('camDiag').textContent
-  })`);
+  const direct = await cdp.evaluate(`(() => {
+    const state = getPoseState();
+    return {
+      mode: state.mode,
+      running: state.running,
+      poseReady: state.poseReady,
+      poseFrames: state.frameCount,
+      poseErr: state.poseError,
+      pill: document.getElementById('camPill').textContent,
+      hint: document.getElementById('camHint').textContent,
+      diag: document.getElementById('camDiag').textContent
+    };
+  })()`);
   console.log('direct', JSON.stringify(direct));
   if (direct.mode !== 'camera' || !direct.poseReady) problems.push('direct camera did not start');
   if (/不可用/.test(direct.pill)) problems.push('camera unavailable: ' + direct.hint);
@@ -41,16 +48,16 @@ try {
     return {
       pill: document.getElementById('camPill').textContent,
       hint: document.getElementById('camHint').textContent,
-      diagVisible: document.getElementById('camDiag').style.display,
+      diagVisible: !document.getElementById('camDiag').hidden,
       diag: document.getElementById('camDiag').textContent,
-      retryVisible: document.getElementById('camRetry').style.display
+      retryVisible: !document.getElementById('camRetry').hidden
     };
   })()`);
   console.log('denied', JSON.stringify(denied));
   if (!/被拒绝/.test(denied.pill)) problems.push('denied pill wrong: ' + denied.pill);
   if (!/权限被拒绝/.test(denied.hint)) problems.push('denied hint wrong: ' + denied.hint);
-  if (denied.diagVisible !== 'block') problems.push('diagnostics hidden');
-  if (denied.retryVisible === 'none') problems.push('retry button hidden');
+  if (!denied.diagVisible) problems.push('diagnostics hidden');
+  if (!denied.retryVisible) problems.push('retry button hidden');
 
   /* 嵌入：预览框里应改成“新窗口打开”的引导 */
   await cdp.goto(URL + '?cb=' + Date.now());
@@ -67,7 +74,7 @@ try {
       hasDoc: !!doc,
       label: doc ? doc.getElementById('startCam').textContent : '',
       hint: doc ? doc.getElementById('camHint').textContent : '',
-      mode: doc ? doc.defaultView.mode : null
+      mode: doc && doc.defaultView.getPoseState ? doc.defaultView.getPoseState().mode : null
     };
   })()`);
   console.log('embedded', JSON.stringify(embedded));

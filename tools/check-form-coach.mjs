@@ -1,4 +1,4 @@
-/* 动作规范课件：演示模式要能自动计数、评分；摄像头模式要能加载姿态模型且不报错。 */
+/* 动作规范课件：十个演示动作都要能自动计数、评分；摄像头模式要能加载姿态模型。 */
 import { connect, sleep } from './cdp2.mjs';
 
 const PORT = Number(process.env.CDP_PORT || 9333);
@@ -16,28 +16,24 @@ try {
 
   await cdp.evaluate(`document.getElementById('startDemo').click()`);
   await sleep(1000);
-  await cdp.evaluate(`selectExercise('jack')`);
-  await sleep(1200);
-  const jack0 = await cdp.evaluate(`session.reps`);
-  await sleep(9000);
-  const jack = await cdp.evaluate(`({reps:session.reps,scores:session.scores.slice(0,4),running,landmarks:!!landmarks})`);
 
-  await cdp.evaluate(`selectExercise('squat')`);
-  await sleep(9000);
-  const squat = await cdp.evaluate(`({reps:session.reps,scores:session.scores.slice(0,4)})`);
-
-  await cdp.evaluate(`selectExercise('knee')`);
-  await sleep(8000);
-  const knee = await cdp.evaluate(`({reps:session.reps,scores:session.scores.slice(0,4)})`);
-
-  await cdp.evaluate(`selectExercise('raise')`);
-  await sleep(9000);
-  const raise = await cdp.evaluate(`({reps:session.reps,scores:session.scores.slice(0,4)})`);
-
-  console.log('jackStart', jack0, 'jack', JSON.stringify(jack));
-  console.log('squat', JSON.stringify(squat));
-  console.log('knee', JSON.stringify(knee));
-  console.log('raise', JSON.stringify(raise));
+  const cases = ['jack', 'knee', 'crossKnee', 'squat', 'lunge', 'sideLunge', 'pushup', 'raise', 'curl', 'press'];
+  const results = {};
+  for (const key of cases) {
+    await cdp.evaluate(`selectExercise(${JSON.stringify(key)})`);
+    await sleep(3200);
+    results[key] = await cdp.evaluate(`(() => {
+      const state = getPoseState();
+      return {
+        reps: state.session.reps,
+        scores: state.session.scores.slice(0, 4),
+        running: state.running,
+        landmarks: !!state.landmarks,
+        issueText: document.getElementById('issueList').textContent.trim()
+      };
+    })()`);
+    console.log(key, JSON.stringify(results[key]));
+  }
 
   /* 摄像头链路：假摄像头里没有人，但姿态模型必须能初始化并持续运行。 */
   await cdp.goto(URL + '?cb=' + Date.now() + '&cam=1');
@@ -53,23 +49,29 @@ try {
     }
     return out;
   })()`);
-  const cam = await cdp.evaluate(`({
-    mode, running, poseReady: !!pose, hasVideo: !!(video && video.videoReadyState >= 2),
-    poseFrames: window.__poseFrames || 0,
-    poseErr: window.__poseErr || '',
-    videoState: video ? { readyState: video.readyState, w: video.videoWidth, h: video.videoHeight, paused: video.paused } : null,
-    pill: document.getElementById('camPill').textContent,
-    phase: document.getElementById('phaseText').textContent
-  })`);
+  const cam = await cdp.evaluate(`(() => {
+    const state = getPoseState();
+    return {
+      mode: state.mode,
+      running: state.running,
+      poseReady: state.poseReady,
+      poseFrames: state.frameCount,
+      poseErr: state.poseError,
+      pill: document.getElementById('camPill').textContent,
+      phase: document.getElementById('phaseText').textContent
+    };
+  })()`);
   console.log('camera', JSON.stringify(cam));
   console.log('files', JSON.stringify(files));
   if (errors.length) problems.push(...errors.map((e) => 'console: ' + e));
-  if (!jack.landmarks) problems.push('demo landmarks missing');
-  if (jack.reps < 1) problems.push('jumping jack never counted');
-  if (!jack.scores.length || jack.scores.some((s) => !(s > 0 && s <= 100))) problems.push('bad jack scores ' + JSON.stringify(jack.scores));
-  if (squat.reps < 1) problems.push('squat never counted');
-  if (knee.reps < 1) problems.push('high knee never counted');
-  if (raise.reps < 1) problems.push('lateral raise never counted');
+  for (const key of cases) {
+    const result = results[key];
+    if (!result.landmarks) problems.push(`${key}: demo landmarks missing`);
+    if (result.reps < 1) problems.push(`${key}: never counted`);
+    if (!result.scores.length || result.scores.some((score) => !(score > 0 && score <= 100))) {
+      problems.push(`${key}: bad scores ${JSON.stringify(result.scores)}`);
+    }
+  }
   if (cam.mode !== 'camera' || !cam.poseReady) problems.push('camera/pose not started: ' + JSON.stringify(cam));
   if (/无法|不可用/.test(cam.pill)) problems.push('camera failed: ' + cam.pill);
   if (!(cam.poseFrames > 3)) problems.push('pose produced no results: ' + cam.poseFrames);
