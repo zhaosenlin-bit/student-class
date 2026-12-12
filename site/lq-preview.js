@@ -186,11 +186,37 @@
     state.textContent = '\u8bfe\u4ef6\u5df2\u6253\u5f00';
   }
 
+  /*
+   * 静态目录里的课件正文在 courseware/<id>/index.html。
+   * 预览层原来一律拼 courseware/<id>?local=1，目录式课件的相对模块
+   * （css/、js/）就会 404。这里先问目录要地址，老式单文件课件仍走原路。
+   */
+  var catalogPromise = null;
+  function lessonUrl(id) {
+    if (!catalogPromise) {
+      catalogPromise = fetch('./catalog.json')
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .catch(function () { return null; });
+    }
+    return catalogPromise.then(function (catalog) {
+      var list = (catalog && catalog.products) || [];
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].id !== id) continue;
+        var url = String(list[i].launchUrl || '');
+        if (/^courseware\/[^?]+\/index\.html$/.test(url)) {
+          return './' + url + (url.indexOf('?') >= 0 ? '&' : '?') + 'local=1';
+        }
+        break;
+      }
+      return '/courseware/' + encodeURIComponent(id) + '?local=1';
+    });
+  }
+
   function open(id, box) {
     if (frameOf(box)) return;
     box.setAttribute('data-lq-course', id);
     var frame = document.createElement('iframe');
-    frame.src = '/courseware/' + encodeURIComponent(id) + '?local=1';
+    frame.src = 'about:blank';
     frame.title = '\u8bfe\u4ef6\u9884\u89c8';
     frame.loading = 'eager';
     frame.setAttribute('allow', 'fullscreen; autoplay; microphone; camera');
@@ -215,6 +241,9 @@
     bar.append(state, actions);
 
     box.append(bar, frame);
+    lessonUrl(id).then(function (url) {
+      if (frame.isConnected) frame.src = url;
+    });
     box.hidden = false;
     document.documentElement.setAttribute('data-lq-previewing', '1');
     var cover = document.querySelector('.download-cover-image');
