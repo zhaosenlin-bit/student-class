@@ -55,9 +55,6 @@
   .vehicle-marker::after{content:'';position:absolute;inset:-7px;border-radius:50%;border:2px solid currentColor;opacity:.45;animation:vehPulse 1.6s ease-out infinite}
   .vehicle-marker svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
   .vehicle-tag{position:absolute;left:calc(100% + 8px);top:50%;transform:translateY(-50%);white-space:nowrap;padding:4px 8px;border-radius:6px;background:#06131bf0;border:1px solid #2f5866;color:#eaf7f6;font-size:11px;letter-spacing:.02em;box-shadow:0 4px 14px #0008;pointer-events:none}
-  .route-flag{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;color:#06131b;background:#b8ff5a;border:2px solid #06131b;box-shadow:0 0 0 3px #b8ff5a55,0 4px 12px #0008}
-  .route-flag.end{background:#ff8fb1;box-shadow:0 0 0 3px #ff8fb155,0 4px 12px #0008}
-  .route-flag::after{content:'';position:absolute;inset:auto;width:0;height:0}
   @keyframes vehPulse{0%{transform:scale(.9);opacity:.55}70%{transform:scale(1.55);opacity:0}100%{opacity:0}}
   .vehicle-marker.rail{color:var(--rail);border-color:var(--rail)}
   .vehicle-marker.road{color:var(--road);border-color:var(--road)}
@@ -108,7 +105,7 @@
   <header>
     <h1>中国交通运输线</h1>
     <small>OPENSTREETMAP · 真实地形</small>
-    <small style="color:#5f847f">v2026-12-13b</small>
+    <small style="color:#5f847f">v2026-12-13c</small>
     <span class="spacer"></span>
     <span class="score" id="score">随堂挑战 0 / 13</span>
     <button class="top-btn optional" id="viewChina">全国</button>
@@ -190,7 +187,7 @@ const ICONS = {
   pipe:'<svg viewBox="0 0 24 24"><path d="M3 9h18v6H3zM7 9V6m10 3V6M7 18v-3m10 3v-3"/><path d="M9 12h6"/></svg>'
 };
 
-let DATA, map, selected = null, trip = null, tripTimer = 0, paused = false, speed = 1, selectedRouteId = '', previewMarker = null, previewFlags = [];
+let DATA, map, selected = null, trip = null, tripTimer = 0, paused = false, speed = 1, selectedRouteId = '', previewMarker = null;
 const hubs = ['beijing','shanghai','guangzhou','wuhan','xian','lanzhou','wulumuqi','lasa','chengdu','haerbin','zhengzhou','kunming','chongqing','nanjing','xuzhou','hangzhou'];
 const regions = [['青藏高原',88,33],['内蒙古高原',111.5,43.2],['黄土高原',108.8,37],['四川盆地',104.3,30.3],['东北平原',126,46],['长江中下游平原',118.1,31],['云贵高原',105.3,25.4]];
 
@@ -388,16 +385,9 @@ function selectRoute(route) {
   selected = route;
   if (map) {
     if (trip) stopTrip(false);
-    /* 选中线路：起终点先标出来，载具从当前视野移动到起点。 */
+    /* 选中线路：载具直接停在起点，等待进入跟随。 */
     if (previewMarker) { previewMarker.remove(); previewMarker = null; }
-    for (const flag of previewFlags) flag.remove();
-    previewFlags = [];
     const startCoord = DATA.cities[route.cities[0]].slice(0,2);
-    const endCoord = DATA.cities[route.cities[route.cities.length-1]].slice(0,2);
-    const f1 = document.createElement('div'); f1.className = 'route-flag start'; f1.textContent = '起';
-    const f2 = document.createElement('div'); f2.className = 'route-flag end'; f2.textContent = '终';
-    previewFlags.push(new maplibregl.Marker({ element:f1 }).setLngLat(startCoord).addTo(map));
-    previewFlags.push(new maplibregl.Marker({ element:f2 }).setLngLat(endCoord).addTo(map));
     const el = document.createElement('div');
     el.className = `vehicle-marker ${route.mode}`;
     el.innerHTML = ICONS[route.mode];
@@ -405,19 +395,8 @@ function selectRoute(route) {
     tag.className = 'vehicle-tag';
     tag.textContent = `${route.name} · ${{rail:'列车',road:'汽车',water:'货轮',air:'飞机',pipe:'管道'}[route.mode] || '载具'}`;
     el.append(tag);
-    const from = map.getCenter();
     previewMarker = new maplibregl.Marker({ element: el, opacity:1, opacityWhenCovered:1 })
-      .setLngLat([from.lng, from.lat]).addTo(map);
-    const myMarker = previewMarker;
-    const t0 = performance.now();
-    const glide = (now) => {
-      const k = Math.min(1, (now - t0) / 850);
-      const e = k * k * (3 - 2 * k);
-      if (previewMarker !== myMarker) return;
-      myMarker.setLngLat([from.lng + (startCoord[0]-from.lng)*e, from.lat + (startCoord[1]-from.lat)*e]);
-      if (k < 1) requestAnimationFrame(glide);
-    };
-    requestAnimationFrame(glide);
+      .setLngLat(startCoord).addTo(map);
     map.setFilter('route-selected', ['==',['get','id'],route.id]);
     map.setFilter('route-selected-glow', ['==',['get','id'],route.id]);
     const bounds = new maplibregl.LngLatBounds();
@@ -496,8 +475,6 @@ function startTrip() {
   if (!selected) return;
   stopTrip(false);
   if (previewMarker) { previewMarker.remove(); previewMarker = null; }
-  for (const flag of previewFlags) flag.remove();
-  previewFlags = [];
   const track = prepareTrack(selected);
   const profile = cameraProfile(selected.mode);
   const element = document.createElement('div');
@@ -507,68 +484,27 @@ function startTrip() {
   tag.className = 'vehicle-tag';
   tag.textContent = `${selected.name} · ${{rail:'列车',road:'汽车',water:'货轮',air:'飞机',pipe:'管道'}[selected.mode] || '载具'}`;
   element.append(tag);
-  /* 地形遮挡时 MapLibre 默认会把标记淡到 0.2，这里保持完全可见。 */
-  const marker = new maplibregl.Marker({ element, rotationAlignment:'viewport', opacity:1, opacityWhenCovered:1 }).setLngLat(track.points[0].coord).addTo(map);
-  /* 起点、终点各插一面小旗，跟随一开始就能看清从哪出发、到哪结束。 */
-  const flags = [];
-  const flagStart = document.createElement('div');
-  flagStart.className = 'route-flag start';
-  flagStart.textContent = '起';
-  flags.push(new maplibregl.Marker({ element: flagStart }).setLngLat(track.points[0].coord).addTo(map));
-  const flagEnd = document.createElement('div');
-  flagEnd.className = 'route-flag end';
-  flagEnd.textContent = '终';
-  flags.push(new maplibregl.Marker({ element: flagEnd }).setLngLat(track.points.at(-1).coord).addTo(map));
-  /* 行驶轨迹：车后面留一条亮线，能明显看出“车在往前开”。 */
-  if (map.getLayer('tripTrailLine')) map.removeLayer('tripTrailLine');
-  if (map.getSource('tripTrail')) map.removeSource('tripTrail');
-  map.addSource('tripTrail', {
-    type:'geojson',
-    data:{ type:'Feature', geometry:{ type:'LineString', coordinates:[track.points[0].coord] } }
-  });
-  map.addLayer({
-    id:'tripTrailLine', type:'line', source:'tripTrail',
-    paint:{ 'line-color':'#7cf6e4', 'line-width':3, 'line-opacity':.85 }
-  });
-  /* 地图上的大光晕跟着车走，大屏上也一眼能看到。 */
-  if (map.getLayer('trip-halo')) map.removeLayer('trip-halo');
-  if (map.getSource('tripHalo')) map.removeSource('tripHalo');
-  map.addSource('tripHalo', {
-    type:'geojson',
-    data:{ type:'Feature', geometry:{ type:'Point', coordinates:track.points[0].coord } }
-  });
-  map.addLayer({
-    id:'trip-halo', type:'circle', source:'tripHalo',
-    paint:{
-      'circle-radius':34, 'circle-color':'#41d9c8', 'circle-opacity':.18,
-      'circle-stroke-color':'#eaf7f6', 'circle-stroke-width':2.5, 'circle-stroke-opacity':.9
-    }
-  });
-  /* 跟随时压暗其他线路，只让当前线路亮着。 */
-  if (map.getLayer('route-line')) map.setPaintProperty('route-line', 'line-opacity', 0.22);
-  if (map.getLayer('route-selected-glow')) map.setPaintProperty('route-selected-glow', 'line-width', 20);
-  if (map.getLayer('route-selected')) map.setPaintProperty('route-selected', 'line-width', 6);
+  const marker = new maplibregl.Marker({ element, rotationAlignment:'viewport', opacity:1, opacityWhenCovered:1 })
+    .setLngLat(track.points[0].coord).addTo(map);
   trip = {
-    route:selected, track, marker, flags, profile,
+    route:selected, track, marker, profile,
     duration:clamp(Math.round(track.total/58),14000,52000),
-    elapsed:0, last:performance.now(), done:false, heading:null,
-    trail:[track.points[0].coord], trailAt:0,
-    startedAt:performance.now(), hold:2200
+    elapsed:0, last:performance.now(), done:false, heading:null
   };
   paused = false; speed = 1;
   $('#hudName').textContent = selected.name;
-  $('#hudCity').textContent = '起点 · ' + DATA.cities[selected.cities[0]][2] + ' · 即将出发';
+  $('#hudCity').textContent = DATA.cities[selected.cities[0]][2];
   $('#hudKm').textContent = '0';
   $('#hudTotal').textContent = Math.round(track.total/1000).toLocaleString('zh-CN');
   $('#hudVehicle').textContent = {rail:'列车',road:'汽车',water:'货轮',air:'飞机',pipe:'管道'}[selected.mode] || '载具';
   $('#hud').classList.add('show');
   $('#hudBar').style.width = '0%';
   map.setTerrain({ source:'terrain', exaggeration:1.3 });
-  /* 镜头贴着载具，略看前方一点，跟随的主体就是车本身。 */
-  const initial = coordinateAt(track,Math.min(track.total,profile.lookAhead*.08));
-  const heading = bearing(track.points[0].coord,initial);
+  const ahead = coordinateAt(track, Math.min(track.total, profile.lookAhead*.15));
+  const heading = bearing(track.points[0].coord, ahead);
   trip.heading = heading;
-  map.jumpTo({ center:initial, zoom:profile.zoom, pitch:profile.pitch, bearing:heading });
+  /* 镜头锁在载具本身，路线在车前方展开。 */
+  map.jumpTo({ center:track.points[0].coord, zoom:profile.zoom, pitch:profile.pitch, bearing:heading });
   cancelAnimationFrame(tripTimer);
   tripTimer = requestAnimationFrame(updateTrip);
 }
@@ -576,32 +512,20 @@ function updateTrip(now) {
   if (!trip) return;
   const dt = trip.last ? Math.max(0, Math.min(80, now - trip.last)) : 0;
   trip.last = now;
-  const departing = now - trip.startedAt < trip.hold;
-  if (!paused && !departing) trip.elapsed += dt * speed;
+  if (!paused) trip.elapsed += dt * speed;
   const progress = Math.min(1, trip.elapsed / trip.duration);
   const distance = progress * trip.track.total;
   const coord = coordinateAt(trip.track, distance);
-  const next = coordinateAt(trip.track, Math.min(trip.track.total, distance + Math.max(8000,trip.profile.lookAhead*.18)));
+  const next = coordinateAt(trip.track, Math.min(trip.track.total, distance + Math.max(8000, trip.profile.lookAhead*.18)));
   const heading = bearing(coord, next);
-  trip.heading = smoothBearing(trip.heading, heading, Math.min(1,Math.max(.018,dt/260)));
+  trip.heading = smoothBearing(trip.heading, heading, Math.min(1, Math.max(.018, dt/260)));
   trip.marker.setLngLat(coord);
-  map.getSource('tripHalo')?.setData({ type:'Feature', geometry:{ type:'Point', coordinates:coord } });
-  map.setPaintProperty('trip-halo', 'circle-radius', 30 + Math.sin(now/280)*6);
   if (typeof trip.marker.setRotation === 'function') trip.marker.setRotation(trip.heading);
-  /* 镜头略微朝前看，让载具留在画面下半部，看得见它在路上。 */
-  const center = coordinateAt(trip.track, Math.min(trip.track.total, distance + trip.profile.lookAhead*.08));
-  if (now - trip.trailAt > 160 && trip.trail.at(-1) !== coord) {
-    trip.trail.push(coord);
-    trip.trailAt = now;
-    map.getSource('tripTrail')?.setData({ type:'Feature', geometry:{ type:'LineString', coordinates:trip.trail } });
-  }
-  map.jumpTo({
-    center, bearing:trip.heading
-  });
+  map.jumpTo({ center:coord, bearing:trip.heading });
   $('#hudBar').style.width = (progress*100).toFixed(1) + '%';
   $('#hudKm').textContent = Math.round(distance/1000).toLocaleString('zh-CN');
   const cityIndex = Math.min(trip.route.cities.length-1, Math.floor(progress * trip.route.cities.length));
-  if (!departing) $('#hudCity').textContent = DATA.cities[trip.route.cities[cityIndex]][2];
+  $('#hudCity').textContent = DATA.cities[trip.route.cities[cityIndex]][2];
   if (progress >= 1 && !trip.done) {
     trip.done = true;
     $('#hudCity').textContent = '已抵达 ' + DATA.cities[trip.route.cities.at(-1)][2];
@@ -611,14 +535,6 @@ function updateTrip(now) {
 function stopTrip(resetView = true) {
   cancelAnimationFrame(tripTimer);
   if (trip?.marker) trip.marker.remove();
-  if (trip?.flags) for (const flag of trip.flags) flag.remove();
-  if (map?.getLayer('tripTrailLine')) map.removeLayer('tripTrailLine');
-  if (map?.getSource('tripTrail')) map.removeSource('tripTrail');
-  if (map?.getLayer('trip-halo')) map.removeLayer('trip-halo');
-  if (map?.getSource('tripHalo')) map.removeSource('tripHalo');
-  if (map?.getLayer('route-line')) map.setPaintProperty('route-line', 'line-opacity', 0.92);
-  if (map?.getLayer('route-selected-glow')) map.setPaintProperty('route-selected-glow', 'line-width', 15);
-  if (map?.getLayer('route-selected')) map.setPaintProperty('route-selected', 'line-width', 4.4);
   trip = null; paused = false;
   $('#hud').classList.remove('show');
   if (resetView && map) {
@@ -626,6 +542,7 @@ function stopTrip(resetView = true) {
     map.setTerrain({ source:'terrain', exaggeration:1.55 });
   }
 }
+
 
 const quizState = { order:[], index:0, score:0, answered:false, active:false };
 function renderQuiz() {
