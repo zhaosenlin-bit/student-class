@@ -2202,6 +2202,21 @@ function copyShell() {
 main()
   .then(async () => {
     /*
+     * 发布前的三项统一修补：
+     *   - 去掉课件里指向 Google Fonts 的 @import（站外请求、ORB 报错）；
+     *   - 给等高线课件的 2D 画布补负半径保护；
+     *   - 补齐编程课件需要的 Ace worker。
+     */
+    const { execFileSync } = await import('node:child_process');
+    const runPatch = (script, extra) => execFileSync(
+      process.execPath,
+      [path.join(ROOT, 'tools', script), ...extra],
+      { stdio: 'inherit' }
+    );
+    runPatch('fix-external-fonts.mjs', ['--root', path.join(OUT, 'courseware')]);
+    runPatch('patch-canvas-arc.mjs', ['--root', path.join(OUT, 'courseware')]);
+    runPatch('patch-ace-workers.mjs', ['--root', OUT]);
+    /*
      * The same library, the same font and the same picture are copied
      * into every lesson that uses them.  Half of the folder is those
      * copies.  They are gathered into one shared folder, so the folder
@@ -2209,7 +2224,6 @@ main()
      */
     if (!args.includes('--slim')) return;
     console.log('收拢重复的素材…');
-    const { execFileSync } = await import('node:child_process');
     execFileSync(
       process.execPath,
       [
