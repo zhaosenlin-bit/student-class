@@ -55,6 +55,9 @@
   .vehicle-marker::after{content:'';position:absolute;inset:-7px;border-radius:50%;border:2px solid currentColor;opacity:.45;animation:vehPulse 1.6s ease-out infinite}
   .vehicle-marker svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
   .vehicle-tag{position:absolute;left:calc(100% + 8px);top:50%;transform:translateY(-50%);white-space:nowrap;padding:4px 8px;border-radius:6px;background:#06131bf0;border:1px solid #2f5866;color:#eaf7f6;font-size:11px;letter-spacing:.02em;box-shadow:0 4px 14px #0008;pointer-events:none}
+  .route-flag{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;color:#06131b;background:#b8ff5a;border:2px solid #06131b;box-shadow:0 0 0 3px #b8ff5a55,0 4px 12px #0008}
+  .route-flag.end{background:#ff8fb1;box-shadow:0 0 0 3px #ff8fb155,0 4px 12px #0008}
+  .route-flag::after{content:'';position:absolute;inset:auto;width:0;height:0}
   @keyframes vehPulse{0%{transform:scale(.9);opacity:.55}70%{transform:scale(1.55);opacity:0}100%{opacity:0}}
   .vehicle-marker.rail{color:var(--rail);border-color:var(--rail)}
   .vehicle-marker.road{color:var(--road);border-color:var(--road)}
@@ -105,6 +108,7 @@
   <header>
     <h1>中国交通运输线</h1>
     <small>OPENSTREETMAP · 真实地形</small>
+    <small style="color:#5f847f">v2026-12-13a</small>
     <span class="spacer"></span>
     <span class="score" id="score">随堂挑战 0 / 13</span>
     <button class="top-btn optional" id="viewChina">全国</button>
@@ -471,6 +475,16 @@ function startTrip() {
   element.append(tag);
   /* 地形遮挡时 MapLibre 默认会把标记淡到 0.2，这里保持完全可见。 */
   const marker = new maplibregl.Marker({ element, rotationAlignment:'viewport', opacity:1, opacityWhenCovered:1 }).setLngLat(track.points[0].coord).addTo(map);
+  /* 起点、终点各插一面小旗，跟随一开始就能看清从哪出发、到哪结束。 */
+  const flags = [];
+  const flagStart = document.createElement('div');
+  flagStart.className = 'route-flag start';
+  flagStart.textContent = '起';
+  flags.push(new maplibregl.Marker({ element: flagStart }).setLngLat(track.points[0].coord).addTo(map));
+  const flagEnd = document.createElement('div');
+  flagEnd.className = 'route-flag end';
+  flagEnd.textContent = '终';
+  flags.push(new maplibregl.Marker({ element: flagEnd }).setLngLat(track.points.at(-1).coord).addTo(map));
   /* 行驶轨迹：车后面留一条亮线，能明显看出“车在往前开”。 */
   if (map.getLayer('tripTrailLine')) map.removeLayer('tripTrailLine');
   if (map.getSource('tripTrail')) map.removeSource('tripTrail');
@@ -487,14 +501,15 @@ function startTrip() {
   if (map.getLayer('route-selected-glow')) map.setPaintProperty('route-selected-glow', 'line-width', 20);
   if (map.getLayer('route-selected')) map.setPaintProperty('route-selected', 'line-width', 6);
   trip = {
-    route:selected, track, marker, profile,
+    route:selected, track, marker, flags, profile,
     duration:clamp(Math.round(track.total/58),14000,52000),
     elapsed:0, last:performance.now(), done:false, heading:null,
-    trail:[track.points[0].coord], trailAt:0
+    trail:[track.points[0].coord], trailAt:0,
+    startedAt:performance.now(), hold:2200
   };
   paused = false; speed = 1;
   $('#hudName').textContent = selected.name;
-  $('#hudCity').textContent = DATA.cities[selected.cities[0]][2];
+  $('#hudCity').textContent = '起点 · ' + DATA.cities[selected.cities[0]][2] + ' · 即将出发';
   $('#hudKm').textContent = '0';
   $('#hudTotal').textContent = Math.round(track.total/1000).toLocaleString('zh-CN');
   $('#hudVehicle').textContent = {rail:'列车',road:'汽车',water:'货轮',air:'飞机',pipe:'管道'}[selected.mode] || '载具';
@@ -512,7 +527,8 @@ function updateTrip(now) {
   if (!trip) return;
   const dt = trip.last ? Math.max(0, Math.min(80, now - trip.last)) : 0;
   trip.last = now;
-  if (!paused) trip.elapsed += dt * speed;
+  const departing = now - trip.startedAt < trip.hold;
+  if (!paused && !departing) trip.elapsed += dt * speed;
   const progress = Math.min(1, trip.elapsed / trip.duration);
   const distance = progress * trip.track.total;
   const coord = coordinateAt(trip.track, distance);
@@ -534,7 +550,7 @@ function updateTrip(now) {
   $('#hudBar').style.width = (progress*100).toFixed(1) + '%';
   $('#hudKm').textContent = Math.round(distance/1000).toLocaleString('zh-CN');
   const cityIndex = Math.min(trip.route.cities.length-1, Math.floor(progress * trip.route.cities.length));
-  $('#hudCity').textContent = DATA.cities[trip.route.cities[cityIndex]][2];
+  if (!departing) $('#hudCity').textContent = DATA.cities[trip.route.cities[cityIndex]][2];
   if (progress >= 1 && !trip.done) {
     trip.done = true;
     $('#hudCity').textContent = '已抵达 ' + DATA.cities[trip.route.cities.at(-1)][2];
@@ -544,6 +560,7 @@ function updateTrip(now) {
 function stopTrip(resetView = true) {
   cancelAnimationFrame(tripTimer);
   if (trip?.marker) trip.marker.remove();
+  if (trip?.flags) for (const flag of trip.flags) flag.remove();
   if (map?.getLayer('tripTrailLine')) map.removeLayer('tripTrailLine');
   if (map?.getSource('tripTrail')) map.removeSource('tripTrail');
   if (map?.getLayer('route-line')) map.setPaintProperty('route-line', 'line-opacity', 0.92);
