@@ -108,7 +108,7 @@
   <header>
     <h1>中国交通运输线</h1>
     <small>OPENSTREETMAP · 真实地形</small>
-    <small style="color:#5f847f">v2026-12-13a</small>
+    <small style="color:#5f847f">v2026-12-13b</small>
     <span class="spacer"></span>
     <span class="score" id="score">随堂挑战 0 / 13</span>
     <button class="top-btn optional" id="viewChina">全国</button>
@@ -190,7 +190,7 @@ const ICONS = {
   pipe:'<svg viewBox="0 0 24 24"><path d="M3 9h18v6H3zM7 9V6m10 3V6M7 18v-3m10 3v-3"/><path d="M9 12h6"/></svg>'
 };
 
-let DATA, map, selected = null, trip = null, tripTimer = 0, paused = false, speed = 1, selectedRouteId = '', previewMarker = null;
+let DATA, map, selected = null, trip = null, tripTimer = 0, paused = false, speed = 1, selectedRouteId = '', previewMarker = null, previewFlags = [];
 const hubs = ['beijing','shanghai','guangzhou','wuhan','xian','lanzhou','wulumuqi','lasa','chengdu','haerbin','zhengzhou','kunming','chongqing','nanjing','xuzhou','hangzhou'];
 const regions = [['青藏高原',88,33],['内蒙古高原',111.5,43.2],['黄土高原',108.8,37],['四川盆地',104.3,30.3],['东北平原',126,46],['长江中下游平原',118.1,31],['云贵高原',105.3,25.4]];
 
@@ -388,17 +388,36 @@ function selectRoute(route) {
   selected = route;
   if (map) {
     if (trip) stopTrip(false);
-    /* 选中线路就先在起点放一辆车，让人一眼看到线路和载具。 */
+    /* 选中线路：起终点先标出来，载具从当前视野移动到起点。 */
     if (previewMarker) { previewMarker.remove(); previewMarker = null; }
+    for (const flag of previewFlags) flag.remove();
+    previewFlags = [];
+    const startCoord = DATA.cities[route.cities[0]].slice(0,2);
+    const endCoord = DATA.cities[route.cities[route.cities.length-1]].slice(0,2);
+    const f1 = document.createElement('div'); f1.className = 'route-flag start'; f1.textContent = '起';
+    const f2 = document.createElement('div'); f2.className = 'route-flag end'; f2.textContent = '终';
+    previewFlags.push(new maplibregl.Marker({ element:f1 }).setLngLat(startCoord).addTo(map));
+    previewFlags.push(new maplibregl.Marker({ element:f2 }).setLngLat(endCoord).addTo(map));
     const el = document.createElement('div');
     el.className = `vehicle-marker ${route.mode}`;
     el.innerHTML = ICONS[route.mode];
     const tag = document.createElement('span');
     tag.className = 'vehicle-tag';
-    tag.textContent = `${route.name} · ${{rail:'列车',road:'汽车',water:'货轮',air:'飞机',pipe:'管道'}[route.mode] || '载具'} · 点右侧进入跟随`;
+    tag.textContent = `${route.name} · ${{rail:'列车',road:'汽车',water:'货轮',air:'飞机',pipe:'管道'}[route.mode] || '载具'}`;
     el.append(tag);
+    const from = map.getCenter();
     previewMarker = new maplibregl.Marker({ element: el, opacity:1, opacityWhenCovered:1 })
-      .setLngLat(DATA.cities[route.cities[0]].slice(0,2)).addTo(map);
+      .setLngLat([from.lng, from.lat]).addTo(map);
+    const myMarker = previewMarker;
+    const t0 = performance.now();
+    const glide = (now) => {
+      const k = Math.min(1, (now - t0) / 850);
+      const e = k * k * (3 - 2 * k);
+      if (previewMarker !== myMarker) return;
+      myMarker.setLngLat([from.lng + (startCoord[0]-from.lng)*e, from.lat + (startCoord[1]-from.lat)*e]);
+      if (k < 1) requestAnimationFrame(glide);
+    };
+    requestAnimationFrame(glide);
     map.setFilter('route-selected', ['==',['get','id'],route.id]);
     map.setFilter('route-selected-glow', ['==',['get','id'],route.id]);
     const bounds = new maplibregl.LngLatBounds();
@@ -420,7 +439,7 @@ function renderInfo() {
     <div class="stats"><div><b>${selected.cities.length}</b><span>途经城市</span></div><div><b>${selected.length}</b><span>线路长度</span></div></div>
     <p>${selected.cities.map(id => DATA.cities[id][2]).join(' → ')}</p>
     <div class="note"><b>沉浸式路线跟随</b><p>进入后会沿线路连续前进，镜头贴近地表并保持前方视野，可暂停和调速。</p></div>
-    <button class="start" id="startTrip">▶ 进入路线跟随（载具从起点出发）</button></div>`;
+    <button class="start" id="startTrip">▶ 进入路线跟随</button></div>`;
   $('#startTrip').onclick = startTrip;
 }
 
@@ -477,6 +496,8 @@ function startTrip() {
   if (!selected) return;
   stopTrip(false);
   if (previewMarker) { previewMarker.remove(); previewMarker = null; }
+  for (const flag of previewFlags) flag.remove();
+  previewFlags = [];
   const track = prepareTrack(selected);
   const profile = cameraProfile(selected.mode);
   const element = document.createElement('div');
@@ -543,7 +564,8 @@ function startTrip() {
   $('#hud').classList.add('show');
   $('#hudBar').style.width = '0%';
   map.setTerrain({ source:'terrain', exaggeration:1.3 });
-  const initial = coordinateAt(track,Math.min(track.total,profile.lookAhead*.2));
+  /* 镜头贴着载具，略看前方一点，跟随的主体就是车本身。 */
+  const initial = coordinateAt(track,Math.min(track.total,profile.lookAhead*.08));
   const heading = bearing(track.points[0].coord,initial);
   trip.heading = heading;
   map.jumpTo({ center:initial, zoom:profile.zoom, pitch:profile.pitch, bearing:heading });
@@ -567,7 +589,7 @@ function updateTrip(now) {
   map.setPaintProperty('trip-halo', 'circle-radius', 30 + Math.sin(now/280)*6);
   if (typeof trip.marker.setRotation === 'function') trip.marker.setRotation(trip.heading);
   /* 镜头略微朝前看，让载具留在画面下半部，看得见它在路上。 */
-  const center = coordinateAt(trip.track, Math.min(trip.track.total, distance + trip.profile.lookAhead*.2));
+  const center = coordinateAt(trip.track, Math.min(trip.track.total, distance + trip.profile.lookAhead*.08));
   if (now - trip.trailAt > 160 && trip.trail.at(-1) !== coord) {
     trip.trail.push(coord);
     trip.trailAt = now;
