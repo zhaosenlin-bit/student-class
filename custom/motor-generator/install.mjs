@@ -44,7 +44,8 @@ for (const target of lessonTargets) {
     /* 静态站的入口统一是 courseware/<id>/index.html，不能平铺成 <id>.html。 */
     copy(path.join(here, `${id}.html`), path.join(target, id, 'index.html'));
   }
-  const bundle = path.join(target, `${mainId}.assets`);
+  /* 放进主课自己的目录，随主课一起打包下载，不在站上留无主目录。 */
+  const bundle = path.join(target, mainId, 'lessons');
   for (const id of subIds) {
     copy(path.join(here, `${id}.html`), path.join(bundle, `${id}.html`));
   }
