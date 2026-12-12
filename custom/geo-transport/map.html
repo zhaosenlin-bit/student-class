@@ -190,7 +190,7 @@ const ICONS = {
   pipe:'<svg viewBox="0 0 24 24"><path d="M3 9h18v6H3zM7 9V6m10 3V6M7 18v-3m10 3v-3"/><path d="M9 12h6"/></svg>'
 };
 
-let DATA, map, selected = null, trip = null, tripTimer = 0, paused = false, speed = 1, selectedRouteId = '';
+let DATA, map, selected = null, trip = null, tripTimer = 0, paused = false, speed = 1, selectedRouteId = '', previewMarker = null;
 const hubs = ['beijing','shanghai','guangzhou','wuhan','xian','lanzhou','wulumuqi','lasa','chengdu','haerbin','zhengzhou','kunming','chongqing','nanjing','xuzhou','hangzhou'];
 const regions = [['青藏高原',88,33],['内蒙古高原',111.5,43.2],['黄土高原',108.8,37],['四川盆地',104.3,30.3],['东北平原',126,46],['长江中下游平原',118.1,31],['云贵高原',105.3,25.4]];
 
@@ -387,6 +387,18 @@ function selectRoute(route) {
   selectedRouteId = route.id;
   selected = route;
   if (map) {
+    if (trip) stopTrip(false);
+    /* 选中线路就先在起点放一辆车，让人一眼看到线路和载具。 */
+    if (previewMarker) { previewMarker.remove(); previewMarker = null; }
+    const el = document.createElement('div');
+    el.className = `vehicle-marker ${route.mode}`;
+    el.innerHTML = ICONS[route.mode];
+    const tag = document.createElement('span');
+    tag.className = 'vehicle-tag';
+    tag.textContent = `${route.name} · ${{rail:'列车',road:'汽车',water:'货轮',air:'飞机',pipe:'管道'}[route.mode] || '载具'} · 点右侧进入跟随`;
+    el.append(tag);
+    previewMarker = new maplibregl.Marker({ element: el, opacity:1, opacityWhenCovered:1 })
+      .setLngLat(DATA.cities[route.cities[0]].slice(0,2)).addTo(map);
     map.setFilter('route-selected', ['==',['get','id'],route.id]);
     map.setFilter('route-selected-glow', ['==',['get','id'],route.id]);
     const bounds = new maplibregl.LngLatBounds();
@@ -408,7 +420,7 @@ function renderInfo() {
     <div class="stats"><div><b>${selected.cities.length}</b><span>途经城市</span></div><div><b>${selected.length}</b><span>线路长度</span></div></div>
     <p>${selected.cities.map(id => DATA.cities[id][2]).join(' → ')}</p>
     <div class="note"><b>沉浸式路线跟随</b><p>进入后会沿线路连续前进，镜头贴近地表并保持前方视野，可暂停和调速。</p></div>
-    <button class="start" id="startTrip">▶ 进入路线跟随</button></div>`;
+    <button class="start" id="startTrip">▶ 进入路线跟随（载具从起点出发）</button></div>`;
   $('#startTrip').onclick = startTrip;
 }
 
@@ -464,6 +476,7 @@ function cameraProfile(mode) {
 function startTrip() {
   if (!selected) return;
   stopTrip(false);
+  if (previewMarker) { previewMarker.remove(); previewMarker = null; }
   const track = prepareTrack(selected);
   const profile = cameraProfile(selected.mode);
   const element = document.createElement('div');
