@@ -106,7 +106,7 @@ if (!scope) fail('catalog/catalog.json：缺少 physics-complete 下载范围')
 else if (!IDS.every((id) => scope.productIds?.includes(id))) fail('physics-complete：单元没有完整加入')
 
 const app = read(path.join(ROOT, 'site', 'app.js'))
-if (!app.includes('motor-generator|game-block-')) fail('site/app.js：motor-generator 没有按 plain 课件加载')
+if (!app.includes('|lab-|motor|game-block-')) fail('site/app.js：motor 系列没有按 plain 课件加载')
 const guide = read(path.join(ROOT, 'site', 'course-operation-guides.js'))
 if (!guide.includes("'motor-generator': {")) fail('操作指南：缺少 motor-generator')
 if (!guide.includes('电流天平页')) fail('操作指南：没有说明三维页的实际控件')
