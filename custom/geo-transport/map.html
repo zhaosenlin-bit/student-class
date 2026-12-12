@@ -51,9 +51,9 @@
   .city-label{pointer-events:none;display:flex;align-items:center;gap:3px;padding:1px 3px;border-radius:3px;background:#061118b8;color:#ecf7f7;font-size:8px;line-height:1.15;white-space:nowrap;box-shadow:0 1px 3px #0004}
   .city-label i{display:block;width:4px;height:4px;border-radius:50%;background:#6cf0dc;box-shadow:0 0 0 1px #0e635a}
   .region-label{pointer-events:none;color:#f1dfb7;font-size:7px;letter-spacing:.02em;text-shadow:0 1px 3px #000;background:#0b111580;padding:0 3px;border-radius:2px}
-  .vehicle-marker{position:relative;width:52px;height:52px;display:grid;place-items:center;border-radius:50%;background:#06131bf2;border:3px solid var(--teal);box-shadow:0 0 26px #39d6c7aa,0 8px 22px #000a;color:white;transform-origin:center;z-index:20}
+  .vehicle-marker{position:relative;width:64px;height:64px;display:grid;place-items:center;border-radius:50%;background:#06131bf5;border:3px solid #eaf7f6;box-shadow:0 0 30px #39d6c7bb,0 8px 22px #000a;color:white;transform-origin:center;z-index:20}
   .vehicle-marker::after{content:'';position:absolute;inset:-7px;border-radius:50%;border:2px solid currentColor;opacity:.45;animation:vehPulse 1.6s ease-out infinite}
-  .vehicle-marker svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .vehicle-marker svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
   .vehicle-tag{position:absolute;left:calc(100% + 8px);top:50%;transform:translateY(-50%);white-space:nowrap;padding:4px 8px;border-radius:6px;background:#06131bf0;border:1px solid #2f5866;color:#eaf7f6;font-size:11px;letter-spacing:.02em;box-shadow:0 4px 14px #0008;pointer-events:none}
   .route-flag{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;color:#06131b;background:#b8ff5a;border:2px solid #06131b;box-shadow:0 0 0 3px #b8ff5a55,0 4px 12px #0008}
   .route-flag.end{background:#ff8fb1;box-shadow:0 0 0 3px #ff8fb155,0 4px 12px #0008}
@@ -496,6 +496,20 @@ function startTrip() {
     id:'tripTrailLine', type:'line', source:'tripTrail',
     paint:{ 'line-color':'#7cf6e4', 'line-width':3, 'line-opacity':.85 }
   });
+  /* 地图上的大光晕跟着车走，大屏上也一眼能看到。 */
+  if (map.getLayer('trip-halo')) map.removeLayer('trip-halo');
+  if (map.getSource('tripHalo')) map.removeSource('tripHalo');
+  map.addSource('tripHalo', {
+    type:'geojson',
+    data:{ type:'Feature', geometry:{ type:'Point', coordinates:track.points[0].coord } }
+  });
+  map.addLayer({
+    id:'trip-halo', type:'circle', source:'tripHalo',
+    paint:{
+      'circle-radius':34, 'circle-color':'#41d9c8', 'circle-opacity':.18,
+      'circle-stroke-color':'#eaf7f6', 'circle-stroke-width':2.5, 'circle-stroke-opacity':.9
+    }
+  });
   /* 跟随时压暗其他线路，只让当前线路亮着。 */
   if (map.getLayer('route-line')) map.setPaintProperty('route-line', 'line-opacity', 0.22);
   if (map.getLayer('route-selected-glow')) map.setPaintProperty('route-selected-glow', 'line-width', 20);
@@ -536,6 +550,8 @@ function updateTrip(now) {
   const heading = bearing(coord, next);
   trip.heading = smoothBearing(trip.heading, heading, Math.min(1,Math.max(.018,dt/260)));
   trip.marker.setLngLat(coord);
+  map.getSource('tripHalo')?.setData({ type:'Feature', geometry:{ type:'Point', coordinates:coord } });
+  map.setPaintProperty('trip-halo', 'circle-radius', 30 + Math.sin(now/280)*6);
   if (typeof trip.marker.setRotation === 'function') trip.marker.setRotation(trip.heading);
   /* 镜头略微朝前看，让载具留在画面下半部，看得见它在路上。 */
   const center = coordinateAt(trip.track, Math.min(trip.track.total, distance + trip.profile.lookAhead*.2));
@@ -563,6 +579,8 @@ function stopTrip(resetView = true) {
   if (trip?.flags) for (const flag of trip.flags) flag.remove();
   if (map?.getLayer('tripTrailLine')) map.removeLayer('tripTrailLine');
   if (map?.getSource('tripTrail')) map.removeSource('tripTrail');
+  if (map?.getLayer('trip-halo')) map.removeLayer('trip-halo');
+  if (map?.getSource('tripHalo')) map.removeSource('tripHalo');
   if (map?.getLayer('route-line')) map.setPaintProperty('route-line', 'line-opacity', 0.92);
   if (map?.getLayer('route-selected-glow')) map.setPaintProperty('route-selected-glow', 'line-width', 15);
   if (map?.getLayer('route-selected')) map.setPaintProperty('route-selected', 'line-width', 4.4);

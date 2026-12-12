@@ -43,7 +43,8 @@ try {
       originInView: origin.x > 0 && origin.x < innerWidth && origin.y > 0 && origin.y < innerHeight,
       flags: document.querySelectorAll('.route-flag').length,
       hudCity: document.getElementById('hudCity').textContent,
-      elapsed: Math.round(trip.elapsed)
+      elapsed: Math.round(trip.elapsed),
+      halo: map.getLayer('trip-halo') ? map.getPaintProperty('trip-halo','circle-radius') : null
     };
   })()`);
   console.log('start', JSON.stringify(start, null, 1));
