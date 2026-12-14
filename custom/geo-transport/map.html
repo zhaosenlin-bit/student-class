@@ -105,7 +105,7 @@
   <header>
     <h1>中国交通运输线</h1>
     <small>OPENSTREETMAP · 真实地形</small>
-    <small style="color:#5f847f">v2026-12-13c</small>
+    <small style="color:#5f847f">v2026-12-13d</small>
     <span class="spacer"></span>
     <span class="score" id="score">随堂挑战 0 / 13</span>
     <button class="top-btn optional" id="viewChina">全国</button>
@@ -464,11 +464,11 @@ function smoothBearing(from,to,amount) {
 }
 function cameraProfile(mode) {
   return {
-    rail:{ zoom:8.55, pitch:56, lookAhead:62000 },
-    road:{ zoom:8.35, pitch:54, lookAhead:52000 },
-    water:{ zoom:7.45, pitch:48, lookAhead:88000 },
-    air:{ zoom:5.55, pitch:32, lookAhead:185000 },
-    pipe:{ zoom:8.25, pitch:53, lookAhead:58000 }
+    rail:{ zoom:12.4, pitch:58, lookAhead:62000 },
+    road:{ zoom:12.2, pitch:56, lookAhead:52000 },
+    water:{ zoom:10.6, pitch:50, lookAhead:88000 },
+    air:{ zoom:7.4, pitch:36, lookAhead:185000 },
+    pipe:{ zoom:12.0, pitch:55, lookAhead:58000 }
   }[mode] || { zoom:8.2, pitch:52, lookAhead:60000 };
 }
 function startTrip() {
@@ -489,7 +489,8 @@ function startTrip() {
   trip = {
     route:selected, track, marker, profile,
     duration:clamp(Math.round(track.total/58),14000,52000),
-    elapsed:0, last:performance.now(), done:false, heading:null
+    elapsed:0, last:performance.now(), done:false, heading:null,
+    zoomFrom:map.getZoom(), zoomT0:performance.now()
   };
   paused = false; speed = 1;
   $('#hudName').textContent = selected.name;
@@ -504,7 +505,7 @@ function startTrip() {
   const heading = bearing(track.points[0].coord, ahead);
   trip.heading = heading;
   /* 镜头锁在载具本身，路线在车前方展开。 */
-  map.jumpTo({ center:track.points[0].coord, zoom:profile.zoom, pitch:profile.pitch, bearing:heading });
+  map.jumpTo({ center:track.points[0].coord, zoom:trip.zoomFrom, pitch:profile.pitch, bearing:heading });
   cancelAnimationFrame(tripTimer);
   tripTimer = requestAnimationFrame(updateTrip);
 }
@@ -521,7 +522,10 @@ function updateTrip(now) {
   trip.heading = smoothBearing(trip.heading, heading, Math.min(1, Math.max(.018, dt/260)));
   trip.marker.setLngLat(coord);
   if (typeof trip.marker.setRotation === 'function') trip.marker.setRotation(trip.heading);
-  map.jumpTo({ center:coord, bearing:trip.heading });
+  const zk = Math.min(1, (now - trip.zoomT0) / 1200);
+  const ze = 1 - Math.pow(1 - zk, 3);
+  const zoom = trip.zoomFrom + (trip.profile.zoom - trip.zoomFrom) * ze;
+  map.jumpTo({ center:coord, zoom, bearing:trip.heading });
   $('#hudBar').style.width = (progress*100).toFixed(1) + '%';
   $('#hudKm').textContent = Math.round(distance/1000).toLocaleString('zh-CN');
   const cityIndex = Math.min(trip.route.cities.length-1, Math.floor(progress * trip.route.cities.length));
