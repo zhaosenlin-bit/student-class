@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{TITLE}}</title>
+<style>
+  :root{--ink:#1e2b24;--muted:#67796c;--line:#d3dfd4;--accent:#2f7d68;--deep:#205a4b;
+        --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+        --paper:#fffdf7;--bg:#eef4ed}
+  *{box-sizing:border-box}
+  body{margin:0;padding:18px 16px 30px;color:var(--ink);
+       font:14px/1.62 system-ui,-apple-system,"Microsoft YaHei",sans-serif;
+       background:radial-gradient(1100px 520px at 50% -12%,#fbfdf8 0%,#eff5ed 55%,#dfe9df 100%)}
+  .wrap{max-width:1080px;margin:0 auto}
+  .head{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:flex-end;padding:14px 20px 16px;
+        background:linear-gradient(120deg,#f8fcf7,#e9f3ec);border:1px solid var(--line);
+        border-radius:14px 14px 0 0;box-shadow:inset 0 1px 0 #fff}
+  .kicker{font:11px var(--mono);letter-spacing:.14em;color:var(--accent)}
+  h1{margin:4px 0 0;font-size:22px;letter-spacing:.01em}
+  .hint{margin:0 0 2px auto;color:var(--muted);font-size:12px}
+  .stage{position:relative;border:1px solid var(--line);border-top:none;background:#f1f6f0;
+         box-shadow:0 12px 30px #29453412;overflow:hidden}
+  #cv{display:block;width:100%;height:auto;cursor:grab;touch-action:none}
+  #cv:active{cursor:grabbing}
+  .readout{position:absolute;left:14px;top:14px;padding:7px 14px;border-radius:9px;
+           background:#ffffffee;border:1px solid #cfe0d2;box-shadow:0 4px 14px #2945341c;
+           font:600 15px var(--mono);color:var(--deep);pointer-events:none}
+  .hud{position:absolute;right:14px;top:14px;width:216px;padding:12px 14px 10px;border-radius:11px;
+       background:#fffffff0;border:1px solid #d4e2d7;box-shadow:0 6px 20px #29453420;pointer-events:none}
+  .hud .k{font:10px var(--mono);letter-spacing:.12em;color:var(--accent);display:block;margin-bottom:7px}
+  .hud .r{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px dashed #e2ebe3;
+          font-size:12px}
+  .hud .r span:first-child{color:var(--muted)}
+  .hud .r span:last-child{font:600 12px var(--mono);color:#24382c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hud .big{margin-top:9px;padding:8px 10px;border-radius:7px;background:linear-gradient(#eaf6ed,#dcefe2);
+            border:1px solid #c8e0cf;text-align:right}
+  .hud .big b{font:700 20px var(--mono);color:var(--deep)}
+  .hud .big i{font:11px var(--mono);color:#4b6a55;font-style:normal;margin-left:4px}
+  .hud .stamp{margin-top:8px;font-size:11px;color:#4b6a55;line-height:1.45}
+  .viewbar{position:absolute;left:14px;bottom:14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+           padding:7px 10px;border-radius:9px;background:#ffffffea;border:1px solid #d4e2d7;
+           box-shadow:0 4px 14px #29453418}
+  .viewbar button{font:12px var(--mono);color:var(--deep);background:#eef6ef;border:1px solid #cfe0d2;
+                  border-radius:6px;padding:5px 10px;cursor:pointer}
+  .viewbar button:hover{background:#dcefe2}
+  .viewbar button.on{background:var(--deep);color:#fff;border-color:var(--deep)}
+  .vstat{font:11px var(--mono);color:var(--muted)}
+  .mode-tag{position:absolute;left:50%;top:14px;transform:translateX(-50%);padding:5px 12px;
+            border-radius:20px;background:#f7f1de;border:1px solid #e0d2a4;
+            font:11px var(--mono);color:#7b6231;white-space:nowrap;pointer-events:none}
+  .flow{display:flex;align-items:center;gap:0;flex-wrap:wrap;padding:10px 16px;
+        background:linear-gradient(#fbf8ed,#f2edda);border:1px solid #ddd3b6;border-top:none}
+  .flow .lead{font:10px var(--mono);letter-spacing:.1em;color:#8a7648;margin-right:12px;white-space:nowrap}
+  .flow .st{display:flex;align-items:center;gap:6px;padding:5px 9px;border:1px solid #d8cfae;
+            border-radius:6px;background:#fffdf4;white-space:nowrap}
+  .flow .st b{font:10px var(--mono);color:#9a8552}
+  .flow .st span{font-size:12px;color:#5b624c}
+  .flow .st.on{background:#2f7d68;border-color:#2f7d68;box-shadow:0 3px 10px #2f7d6833}
+  .flow .st.on b,.flow .st.on span{color:#fff}
+  .flow .ar{width:26px;height:22px;text-align:center;color:#a89464;font:13px var(--mono);
+            position:relative;overflow:hidden}
+  .flow .ar i{position:absolute;left:0;top:1px;font-style:normal;font-size:9px;color:#2f7d68;
+              animation:flow 1.6s linear infinite}
+  @keyframes flow{from{transform:translateX(-8px);opacity:0}30%{opacity:1}to{transform:translateX(22px);opacity:0}}
+  .flow .stat{margin-left:auto;font:11px var(--mono);color:#7b6b43;white-space:nowrap;padding-left:12px}
+  .hud .mech{margin-top:7px;padding-top:6px;border-top:1px dashed #e2ebe3;
+             font:10px var(--mono);color:#8a6a35;line-height:1.5}
+  .bar{background:var(--paper);border:1px solid var(--line);border-top:none;padding:11px 16px;
+       display:flex;flex-wrap:wrap;gap:9px 14px;align-items:center}
+  .bar:last-of-type{border-radius:0 0 14px 14px}
+  .tabs{display:flex;flex-wrap:wrap;gap:7px}
+  .tabs button,.steps button{font:12px var(--mono);padding:6px 12px;border-radius:6px;cursor:pointer;
+       border:1px solid #cfdfd2;background:#f3f8f3;color:#3c5c49}
+  .tabs button:hover,.steps button:hover{background:#e4f1e7}
+  .tabs button.on,.steps button.on{background:linear-gradient(#368a72,#2f7d68);color:#fff;border-color:#2f7d68}
+  .steps button.ghost{background:#fff}
+  .solo-chip{font:12px var(--mono);padding:6px 12px;border-radius:6px;background:#e6f2e9;
+             border:1px solid #c7e0ce;color:var(--deep)}
+  .slider{display:flex;align-items:center;gap:8px;font-size:12px;color:#42584a}
+  .slider label{min-width:126px}
+  .slider input{width:132px;accent-color:var(--accent)}
+  .slider output{font:600 12px var(--mono);min-width:38px;color:var(--deep)}
+  .step-label{margin-left:auto;font-size:12px;color:var(--muted)}
+  .back{margin-left:auto;font:12px var(--mono);color:var(--deep);text-decoration:none;padding:5px 10px;
+        border:1px solid #cfdfd2;border-radius:6px;background:#f3f8f3;white-space:nowrap}
+  .back:hover{background:#e4f1e7}
+  .panel{margin-top:14px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .card{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:13px 16px;
+        box-shadow:inset 0 1px 0 #fff}
+  .card h3{margin:0 0 7px;font-size:13px;color:var(--accent);letter-spacing:.04em}
+  .eq{font:600 14px/1.7 var(--mono);color:#1d4a3b;word-break:break-word}
+  .why,.real{font-size:13px;color:#4b5f52;margin:0}
+  .real{color:#6a5b32}
+  .quiz{margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:13px 16px}
+  .quiz h3{margin:0 0 8px;font-size:14px}
+  .score{font:11px var(--mono);color:var(--muted);font-weight:400;margin-left:8px}
+  .q{margin:0 0 9px;font-size:13px}
+  .opts{display:flex;flex-wrap:wrap;gap:8px}
+  .opts button{font:12px var(--mono);padding:7px 13px;border-radius:7px;cursor:pointer;
+               border:1px solid #cfdfd2;background:#f5faf5;color:#2c4636}
+  .opts button:hover{background:#e4f1e7}
+  .opts button.right{background:#d8efe0;border-color:#5aa878;color:#1d5a37}
+  .opts button.wrong{background:#f8e0dc;border-color:#c9766a;color:#8c3a30}
+  .feedback{margin:9px 0 0;font-size:12px;min-height:17px}
+  .feedback.ok{color:#1d6a45}.feedback.bad{color:#a04a3c}
+  .foot{margin-top:12px;text-align:center;font:10px var(--mono);color:#93a196;letter-spacing:.08em}
+  @media(max-width:820px){.panel{grid-template-columns:1fr}.hud{width:172px;padding:9px 10px}
+    .hud .big b{font-size:16px}.hint{margin-left:0}.slider label{min-width:100px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <div><div class="kicker">{{FIG}} · 3D 交互实验</div><h1>{{TITLE}}</h1></div>
+    <p class="hint">{{HINT}}</p>
+  </div>
+  <div class="stage">
+    <canvas id="cv" width="960" height="440" role="img" aria-label="{{ARIA}}"></canvas>
+    <div class="readout" id="readout">—</div>
+    <div class="hud" id="hud"></div>
+    <div class="mode-tag" id="modeTag">机械装配</div>
+    <div class="viewbar">
+      <button id="btnReset" type="button">⌖ 复位视角</button>
+      <button id="btnSpin" type="button">⟳ 自动旋转</button>
+      <button id="btnAssembled" type="button" class="on">装配</button>
+      <button id="btnXray" type="button">外壳透视</button>
+      <button id="btnExplode" type="button">零件拆解</button>
+      <span class="vstat" id="vstat">3D 场景载入中</span>
+    </div>
+  </div>
+  <div class="flow" id="flow"></div>
+  <div class="bar"><div class="tabs" id="tabs"></div>{{BACKHTML}}</div>
+  <div class="bar" id="sliders"></div>
+  <div class="bar"><div class="steps tabs" id="steps"></div><span class="step-label" id="stepTip"></span></div>
+  <div class="panel">
+    <div class="card"><h3>公式 · <span id="fLead"></span></h3><div class="eq" id="fEq"></div></div>
+    <div class="card"><h3>为什么</h3><p class="why" id="fWhy"></p></div>
+    <div class="card" style="grid-column:1/-1"><h3>真实情境 · {{CORNER}}</h3><p class="real" id="fReal"></p></div>
+    <div class="card" style="grid-column:1/-1"><h3>机械层 · 计算依据</h3><p class="real" id="fMech"></p></div>
+  </div>
+  <div class="quiz">
+    <h3>小试身手 <span class="score" id="score">答对 0 / 0</span></h3>
+    <p class="q" id="qText"></p>
+    <div class="opts" id="qOpts"></div>
+    <p class="feedback" id="qFb"></p>
+  </div>
+  <div class="foot">LOCAL 3D COURSEWARE · {{FIG}} · 零件剖视 / 流程透视 / 齿轮传动 / 工位流水线 · 拖动旋转 / 滚轮缩放 / 双击复位</div>
+</div>
+
+<script>{{ENGINE}}</script>
+<script>{{LESSONS}}</script>
+<script>
+(function(){
+  'use strict';
+  var cid=(location.pathname.split('/').filter(Boolean).pop()||'').replace(/\.html$/,'');
+  function handshake(phase){
+    try{parent.postMessage({version:1,type:'xiaobai:courseware-startup',courseId:cid,phase:phase},'*');}catch(e){}
+  }
+  handshake('document-loaded');
+  window.addEventListener('load',function(){handshake('ready');});
+  setTimeout(function(){handshake('ready');},1500);
+
+  function F(n){return Math.abs(n-Math.round(n))<1e-9?String(Math.round(n)):(Math.round(n*10)/10).toFixed(1);}
+  /* The gear train is driven by the live model value, never by a typed constant. */
+  function mechOmega(m){
+    var n=Number(String(m.value).replace(/[^\d.\-]/g,''));
+    if(!isFinite(n))n=0;
+    return Math.min(2.1,0.35+Math.abs(n)*0.018);
+  }
+  function buildFlow(m){
+    var ss=stepsOf(),h='<span class="lead">工位流水线 · PROCESS LINE</span>',i;
+    for(i=0;i<ss.length;i++){
+      if(i)h+='<span class="ar">→<i>●</i></span>';
+      h+='<div class="st'+(i===state.step?' on':'')+'"><b>'+(i+1<10?'0':'')+(i+1)+
+         '</b><span>'+ss[i]+'</span></div>';
+    }
+    h+='<span class="stat">工位 '+(state.step+1)+'/'+ss.length+
+       ' · 齿轮 16:24:12 · ω = '+mechOmega(m).toFixed(2)+' rad/s</span>';
+    document.getElementById('flow').innerHTML=h;
+  }
+  var L=window.G5_LESSONS['{{ACTIVE}}'];
+  var state={},k;
+  for(k in L.state)state[k]=L.state[k];
+  var targetT=1,playTimer=null,last=0;
+  var view=window.G5V.mount(document.getElementById('cv'));
+
+  function curMode(){return L.modes?L.modes.filter(function(m){return m.id===state.mode;})[0]:null;}
+  function stepsOf(){var m=curMode();return m?m.steps:L.steps;}
+  function tipsOf(){var m=curMode();return m?m.tips:L.tips;}
+  function currentModel(){return L.model(state);}
+
+  function render(){
+    var m=currentModel(),w=mechOmega(m),ss=stepsOf();
+    view.meta={value:m.value,unit:m.unit,key:m.key,step:state.step,steps:ss};
+    view.clock=state.clock||0;
+    view.scene(function(V){L.scene(state,m,V);});
+    view.dirty=true;
+    view.redraw();
+    var rows=m.rows.map(function(r){
+      return '<div class="r"><span>'+r[0]+'</span><span>'+r[1]+'</span></div>';
+    }).join('');
+    document.getElementById('hud').innerHTML='<span class="k">LIVE READOUT · 实时读数</span>'+rows+
+      '<div class="big"><b>'+m.value+'</b><i>'+m.unit+'</i></div>'+
+      '<div class="stamp">'+m.stamp+'</div>'+
+      '<div class="mech">机械层 · ω = '+w.toFixed(2)+' rad/s<br>'+m.key+' 驱动齿轮 · 工位 '+
+        (state.step+1)+'/'+ss.length+'</div>';
+    document.getElementById('readout').textContent=m.key+' = '+m.value+' '+m.unit;
+    document.getElementById('fLead').textContent=m.lead;
+    document.getElementById('fEq').textContent=m.eq;
+    document.getElementById('fWhy').textContent=m.why;
+    document.getElementById('fReal').textContent=m.real;
+    document.getElementById('fMech').textContent='齿轮角速度 ω = 0.35 + 0.018 × |'+m.key+
+      '|（上限 2.1 rad/s）；传动比 16:24:12，B 轮按 16/24 反向、C 轮按 24/12 再反向。'+
+      '导轨滑座停在工位 '+(state.step+1)+'，工位铭牌与流程箭头随步骤点亮。'+
+      '齿轮转速、滑座位置和所有读数都由同一模型实时算出，不是写死的动画。';
+    buildFlow(m);
+    document.getElementById('vstat').textContent='3D 多边形 '+view.faces+' 面（含机械层） · 偏航 '+
+      Math.round(view.opt.yaw*57.3)+'° · 俯仰 '+Math.round(view.opt.pitch*57.3)+'°';
+  }
+  function setMode(mode){
+    view.mode=mode;
+    var ids={assembled:'btnAssembled',xray:'btnXray',explode:'btnExplode'},k;
+    for(k in ids){var b=document.getElementById(ids[k]);if(b)b.className=(k===mode?'on':'');}
+    var tag=document.getElementById('modeTag');
+    if(tag)tag.textContent={assembled:'机械装配',xray:'外壳透视 · 内部可见',
+                            explode:'零件拆解 · 沿轴分离'}[mode];
+    render();
+  }
+
+  function buildTabs(){
+    var el=document.getElementById('tabs');
+    if(!L.modes){el.innerHTML='<span class="solo-chip">'+L.chip+'</span>';return;}
+    el.innerHTML=L.modes.map(function(m){
+      return '<button data-m="'+m.id+'" class="'+(state.mode===m.id?'on':'')+'">'+m.name+'</button>';
+    }).join('');
+    document.querySelectorAll('#tabs button').forEach(function(btn){
+      btn.addEventListener('click',function(){
+        state.mode=btn.dataset.m;state.step=stepsOf().length-1;state.t=0;targetT=1;
+        buildTabs();buildSliders();buildSteps();newQuiz();render();
+      });
+    });
+  }
+  function buildSliders(){
+    var ds=L.sliders(state),i,d;
+    for(i=0;i<ds.length;i++){
+      d=ds[i];var v=Number(state[d[0]]);
+      state[d[0]]=isFinite(v)?Math.max(d[2],Math.min(d[3],v)):d[2];
+    }
+    document.getElementById('sliders').innerHTML=ds.map(function(d){
+      return '<div class="slider"><label for="sl-'+d[0]+'">'+d[1]+'</label>'+
+        '<input id="sl-'+d[0]+'" type="range" data-k="'+d[0]+'" min="'+d[2]+'" max="'+d[3]+'" step="'+d[4]+'" value="'+state[d[0]]+'">'+
+        '<output data-o="'+d[0]+'">'+F(state[d[0]])+'</output></div>';
+    }).join('');
+    document.querySelectorAll('#sliders input').forEach(function(inp){
+      inp.addEventListener('input',function(){
+        state[inp.dataset.k]=Number(inp.value);
+        var o=document.querySelector('[data-o="'+inp.dataset.k+'"]');
+        if(o)o.textContent=F(state[inp.dataset.k]);
+        if(inp.dataset.k==='n'&&document.querySelector('[data-k="k"]')){
+          var ki=document.querySelector('[data-k="k"]');ki.max=state.n;
+          if(Number(ki.value)>state.n){ki.value=state.n;state.k=state.n;}
+          var ko=document.querySelector('[data-o="k"]');if(ko)ko.textContent=F(state.k);
+        }
+        if(inp.dataset.k==='b'&&document.querySelector('[data-k="a"]')){
+          var ai=document.querySelector('[data-k="a"]');ai.max=state.b-1;
+          if(Number(ai.value)>state.b-1){ai.value=state.b-1;state.a=state.b-1;}
+          var ao=document.querySelector('[data-o="a"]');if(ao)ao.textContent=F(state.a);
+        }
+        render();
+      });
+    });
+  }
+  function buildSteps(){
+    document.getElementById('steps').innerHTML=stepsOf().map(function(s,i){
+      return '<button data-s="'+i+'" class="'+(state.step===i?'on':'ghost')+'">'+(i+1)+' '+s+'</button>';
+    }).join('')+'<button id="autoPlay" class="ghost">▶ 自动演示</button>';
+    document.querySelectorAll('#steps button[data-s]').forEach(function(btn){
+      btn.addEventListener('click',function(){stopPlay();setStep(Number(btn.dataset.s));});
+    });
+    document.getElementById('autoPlay').addEventListener('click',autoPlay);
+    document.getElementById('stepTip').textContent=(tipsOf()||[])[state.step]||'';
+  }
+  function setStep(n){
+    state.step=n;targetT=n>=3?1:(n>=2?0.55:0);
+    buildSteps();render();
+  }
+  function stopPlay(){if(playTimer){clearInterval(playTimer);playTimer=null;}}
+  function autoPlay(){
+    stopPlay();setStep(0);var i=0,n=stepsOf().length;
+    playTimer=setInterval(function(){i++;if(i>=n){stopPlay();return;}setStep(i);},1050);
+  }
+  function newQuiz(){
+    state.quizGen=(state.quizGen||0)+1;var gen=state.quizGen;
+    var q=L.quiz(state);
+    state.quiz={right:q.right,answered:false};
+    document.getElementById('qText').textContent=q.q;
+    document.getElementById('qOpts').innerHTML=q.opts.map(function(o){
+      return '<button data-v="'+o+'">'+F(o)+q.unit+'</button>';
+    }).join('');
+    document.getElementById('qFb').textContent='';document.getElementById('qFb').className='feedback';
+    document.querySelectorAll('#qOpts button').forEach(function(btn){
+      btn.addEventListener('click',function(){
+        if(state.quiz.answered)return;state.quiz.answered=true;state.asked++;
+        var v=Number(btn.dataset.v),ok=Math.abs(v-state.quiz.right)<0.051;
+        if(ok)state.score++;
+        var fb=document.getElementById('qFb');
+        fb.className='feedback '+(ok?'ok':'bad');
+        fb.textContent=ok?'答对了！按模型再算一遍，结果一样。':'再想想：正确答案是 '+F(state.quiz.right)+q.unit+'，注意公式和单位。';
+        document.getElementById('score').textContent='答对 '+state.score+' / '+state.asked;
+        document.querySelectorAll('#qOpts button').forEach(function(b){
+          if(Math.abs(Number(b.dataset.v)-state.quiz.right)<0.051)b.classList.add('right');
+        });
+        if(!ok)btn.classList.add('wrong');
+        setTimeout(function(){if(gen===state.quizGen)newQuiz();},1900);
+      });
+    });
+  }
+  function tick(ts){
+    if(!last)last=ts;
+    var dt=(ts-last)/1000;last=ts;
+    if(dt>0&&dt<0.5)state.clock=(state.clock||0)+dt;
+    view.clock=state.clock||0;
+    var d=targetT-state.t;
+    if(Math.abs(d)>0.0006){state.t+=d*0.11;render();}
+    else if(state.t!==targetT){state.t=targetT;render();}
+    if(L.anim||state.unit==='time'){
+      view.scene(function(V){L.scene(state,currentModel(),V);});view.dirty=true;
+    }
+    requestAnimationFrame(tick);
+  }
+  document.getElementById('btnReset').addEventListener('click',function(){view.reset();render();});
+  document.getElementById('btnSpin').addEventListener('click',function(){
+    view.spin(!view.opt.spin);
+    this.className=view.opt.spin?'on':'';
+    this.textContent=view.opt.spin?'⏸ 停止旋转':'⟳ 自动旋转';
+  });
+  document.getElementById('btnAssembled').addEventListener('click',function(){setMode('assembled');});
+  document.getElementById('btnXray').addEventListener('click',function(){setMode('xray');});
+  document.getElementById('btnExplode').addEventListener('click',function(){setMode('explode');});
+
+  buildTabs();buildSliders();buildSteps();newQuiz();render();
+  view.redraw();
+  view.loop();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

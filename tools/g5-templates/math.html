@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{TITLE}}</title>
+<style>
+  :root{
+    --page:#eeeae1; --card:#fffdf8; --ink:#24272b; --muted:#7d807c; --line:#d8d2c5;
+    --accent:#1d6f85; --accent-deep:#12566a; --warm:#c9752f; --copy:#6b5ca5;
+    --ok:#2f7d55; --bad:#bd4a3c; --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;padding:18px;color:var(--ink);font:14px/1.6 system-ui,-apple-system,"Microsoft YaHei",sans-serif;
+       background:radial-gradient(1100px 520px at 50% -12%,#fbf8f0 0%,#eeeae1 62%,#e3ded3 100%)}
+  .card{position:relative;max-width:1080px;margin:0 auto;background:var(--card);
+        border:1px solid #cbc4b6;border-radius:12px;padding:44px 18px 40px;
+        box-shadow:0 1px 1px #0000000d,0 10px 30px #4b41331f,inset 0 1px 0 #fff}
+  .corner{position:absolute;font:11px var(--mono);letter-spacing:.06em;color:var(--muted)}
+  .corner.fig{top:14px;left:20px}
+  .corner.title{top:14px;right:20px;font-size:12px;color:var(--ink);letter-spacing:.12em}
+  .corner.hint{bottom:12px;left:20px}
+  .corner.readout{bottom:10px;right:20px;font:15px var(--mono);color:var(--accent-deep);font-variant-numeric:tabular-nums}
+  #stage{display:block;width:100%;height:auto;border-radius:8px}
+  .desk{fill:url(#wood)}
+  .desk-edge{fill:none;stroke:#8b7351;stroke-width:2;opacity:.7}
+  .sheet{fill:#fffdf6;stroke:#ded7c8;stroke-width:1;filter:url(#lift)}
+  .sheet-grid{fill:url(#graph);opacity:.9}
+  .light-wash{fill:url(#lightWash);pointer-events:none}
+  .ruler{fill:url(#metal);stroke:#8e9296;stroke-width:1}
+  .ruler-edge{stroke:#fff;stroke-width:1;opacity:.65}
+  .tick{stroke:#7c8288;stroke-width:1}
+  .tick.major{stroke:#4d5459;stroke-width:1.5}
+  .tick-label{fill:#5f666b;font:9px var(--mono)}
+  .ruler-cm{fill:#f8f1de;font:9px var(--mono);text-shadow:0 1px 1px #00000040}
+  .nameplate{fill:url(#metal);stroke:#9aa0a4;stroke-width:.8}
+  .nameplate-text{fill:#3f474c;font:9px var(--mono);letter-spacing:.09em}
+  .scene-note{fill:#5d625e;font:11px var(--mono)}
+  .shape-main{fill:url(#bluePaper);stroke:#1d6f85;stroke-width:2;stroke-linejoin:round;filter:url(#paperLift)}
+  .shape-move{fill:url(#orangePaper);stroke:#c9752f;stroke-width:2;stroke-linejoin:round;filter:url(#paperLift)}
+  .shape-copy{fill:url(#purplePaper);stroke:#6b5ca5;stroke-width:2;stroke-linejoin:round;filter:url(#paperLift)}
+  .shape-copy.pending{opacity:.5;stroke-dasharray:6 4}
+  .shape-move.pending{fill:none;stroke-dasharray:6 4}
+  .shape-shadow{fill:#2d2418;opacity:.13;filter:url(#blur)}
+  .paper-grain{fill:url(#fiber);opacity:.5;pointer-events:none;stroke:none}
+  .cut-line{stroke:#b7652b;stroke-width:1.7;stroke-dasharray:6 4;fill:none}
+  .guide{stroke:#7c868a;stroke-width:1;stroke-dasharray:3 4;fill:none}
+  .dim{stroke:var(--accent-deep);stroke-width:1.2;fill:none}
+  .dim-text{fill:var(--accent-deep);font:11px var(--mono);text-anchor:middle}
+  .meter-box{fill:url(#instrument);stroke:#b4ae9f;stroke-width:1.2;filter:url(#lift)}
+  .meter-key{fill:#6e716c;font:10px var(--mono);letter-spacing:.06em}
+  .meter-val{fill:#20343a;font:20px var(--mono);font-variant-numeric:tabular-nums}
+  .meter-unit{fill:#6e716c;font:10px var(--mono)}
+  .meter-rule{stroke:#d6d2c6;stroke-width:1}
+  .lcd{fill:url(#lcd);stroke:#9fb0a6;stroke-width:1}
+  .lcd-text{fill:#173f38;font:22px var(--mono);font-variant-numeric:tabular-nums}
+  .stamp{fill:var(--ok);font:11px var(--mono);letter-spacing:.06em}
+  .panel{max-width:1080px;margin:14px auto 0;background:var(--card);border:1px solid var(--line);
+         border-radius:10px;padding:14px 18px;box-shadow:0 6px 20px #4b413312}
+  .row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:12px}
+  .row:last-child{margin-bottom:0}
+  .tabs{display:flex;flex-wrap:wrap;gap:6px}
+  .solo-chip{display:inline-block;background:var(--accent-deep);color:#fff;border-radius:6px;padding:6px 12px;font-weight:600;
+             box-shadow:inset 0 1px 0 #ffffff30,0 2px 6px #12566a30}
+  button{font:inherit;color:var(--ink);background:linear-gradient(#fbfaf6,#f1eee5);border:1px solid var(--line);
+         border-radius:6px;padding:6px 12px;cursor:pointer;transition:background .15s,border-color .15s,transform .1s}
+  button:hover{background:#eae7dd}
+  button:active{transform:translateY(1px)}
+  button.on{background:linear-gradient(#23809a,#1d6f85);border-color:var(--accent-deep);color:#fff}
+  button.ghost{background:transparent}
+  button:disabled{opacity:.45;cursor:default}
+  .slider{display:flex;align-items:center;gap:8px;background:linear-gradient(#faf8f3,#f2efe7);border:1px solid var(--line);
+          border-radius:6px;padding:5px 10px;box-shadow:inset 0 1px 0 #fff}
+  .slider label{font-size:12px;color:var(--muted);white-space:nowrap}
+  .slider input[type=range]{width:120px;accent-color:var(--accent)}
+  .slider output{font:12px var(--mono);min-width:44px;text-align:right;color:var(--accent-deep);font-variant-numeric:tabular-nums}
+  .step-label{font-size:12px;color:var(--muted);margin-left:auto}
+  .formula{max-width:1080px;margin:14px auto 0;background:linear-gradient(#f2f8f8,#e9f2f3);border:1px solid #cddde1;
+           border-left:4px solid var(--accent);border-radius:8px;padding:12px 16px;box-shadow:0 6px 20px #1d6f8512}
+  .formula .lead{font-size:12px;color:var(--muted);margin-bottom:4px}
+  .formula .eq{font:16px var(--mono);color:var(--accent-deep)}
+  .formula .why{font-size:13px;color:#42545a;margin-top:6px}
+  .formula .real{font-size:12px;color:#6a6252;margin-top:6px;border-top:1px dashed #c8d8da;padding-top:6px}
+  .quiz{max-width:1080px;margin:14px auto 0;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 18px}
+  .quiz h3{margin:0 0 8px;font-size:14px;font-weight:600}
+  .quiz .q{font-size:15px;margin-bottom:10px}
+  .opts{display:flex;flex-wrap:wrap;gap:8px}
+  .feedback{margin-top:10px;font-size:13px;min-height:20px}
+  .feedback.ok{color:var(--ok)} .feedback.bad{color:var(--bad)}
+  .opts button.right{background:var(--ok);border-color:var(--ok);color:#fff}
+  .opts button.wrong{background:#fbe9e6;border-color:var(--bad);color:var(--bad)}
+  .score{float:right;font:12px var(--mono);color:var(--muted)}
+  @media (max-width:720px){body{padding:8px}.card{padding:38px 8px 34px}.slider input[type=range]{width:80px}}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="card">
+  <div class="corner fig">{{FIG}}</div>
+  <div class="corner title">{{CORNER}}</div>
+  <svg id="stage" viewBox="0 0 960 440" role="img" aria-label="{{ARIA}}">
+    <defs>
+      <linearGradient id="wood" x1="0" y1="0" x2=".15" y2="1">
+        <stop offset="0" stop-color="#c8a878"/><stop offset=".45" stop-color="#b08c5c"/><stop offset="1" stop-color="#8d6d43"/>
+      </linearGradient>
+      <linearGradient id="bluePaper" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#d9eff3"/><stop offset="1" stop-color="#a9d2dc"/>
+      </linearGradient>
+      <linearGradient id="orangePaper" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#fbe3c1"/><stop offset="1" stop-color="#efb979"/>
+      </linearGradient>
+      <linearGradient id="purplePaper" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#e7e0f7"/><stop offset="1" stop-color="#c4b7e8"/>
+      </linearGradient>
+      <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#f2f4f4"/><stop offset=".4" stop-color="#cfd5d6"/><stop offset="1" stop-color="#a8b0b2"/>
+      </linearGradient>
+      <linearGradient id="instrument" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#fbfaf5"/><stop offset="1" stop-color="#e9e6dc"/>
+      </linearGradient>
+      <linearGradient id="lcd" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#d9ece2"/><stop offset="1" stop-color="#bcd9c9"/>
+      </linearGradient>
+      <linearGradient id="lightWash" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#fff8dc" stop-opacity=".55"/><stop offset="1" stop-color="#fff8dc" stop-opacity="0"/>
+      </linearGradient>
+      <pattern id="graph" width="36" height="36" patternUnits="userSpaceOnUse">
+        <path d="M 36 0 L 0 0 0 36" fill="none" stroke="#c9d6d6" stroke-width=".8"/>
+        <path d="M 18 0 L 18 36 M 0 18 L 36 18" fill="none" stroke="#e2eaea" stroke-width=".6"/>
+      </pattern>
+      <pattern id="fiber" width="9" height="9" patternUnits="userSpaceOnUse">
+        <circle cx="1" cy="2" r=".5" fill="#ffffff" opacity=".5"/>
+        <circle cx="6" cy="7" r=".45" fill="#333" opacity=".12"/>
+      </pattern>
+      <filter id="lift" x="-20%" y="-20%" width="140%" height="150%">
+        <feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#4a3a22" flood-opacity=".25"/>
+      </filter>
+      <filter id="paperLift" x="-20%" y="-20%" width="140%" height="150%">
+        <feDropShadow dx="2" dy="4" stdDeviation="2.4" flood-color="#3d3423" flood-opacity=".30"/>
+      </filter>
+      <filter id="blur" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3"/></filter>
+    </defs>
+    <g id="bench"></g><g id="shape"></g><g id="meter"></g>
+  </svg>
+  <div class="corner hint">{{HINT}}</div>
+  <div class="corner readout" id="readout">S = —</div>
+</div>
+
+<div class="panel">
+  <div class="row"><div class="tabs" id="tabs"></div></div>
+  <div class="row" id="sliders"></div>
+  <div class="row"><div class="tabs" id="steps"></div><span class="step-label" id="stepTip"></span></div>
+</div>
+
+<div class="formula">
+  <div class="lead">推导 · <span id="fLead"></span></div>
+  <div class="eq" id="fEq"></div>
+  <div class="why" id="fWhy"></div>
+  <div class="real">实景 · <span id="fReal"></span></div>
+</div>
+
+<div class="quiz">
+  <h3>小试身手 <span class="score" id="score">答对 0 / 0</span></h3>
+  <div class="q" id="qText"></div>
+  <div class="opts" id="qOpts"></div>
+  <div class="feedback" id="qFb"></div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  /* 站点加载握手：课件运行在 sandbox iframe 中，父页面等这条消息才算启动成功。 */
+  var cid=(location.pathname.split('/').filter(Boolean).pop()||'').replace(/\.html$/,'');
+  function handshake(phase){
+    try{parent.postMessage({version:1,type:'xiaobai:courseware-startup',courseId:cid,phase:phase},'*');}catch(e){}
+  }
+  handshake('document-loaded');
+  window.addEventListener('load',function(){handshake('ready');});
+  setTimeout(function(){handshake('ready');},1500);
+
+  var S=36, OX=140, OY=360;                 /* 1 格 = 1 cm，S 是每厘米对应的像素 */
+  function P(x,y){return [OX+x*S, OY-y*S];}
+  function px(a){return a.map(function(p){return P(p[0],p[1]);});}
+  function pts(a){return a.map(function(p){return p[0].toFixed(1)+','+p[1].toFixed(1);}).join(' ');}
+  function poly(a,cls){
+    var p=pts(px(a)),grain=/^shape-(main|move|copy)/.test(cls)
+      ? '<polygon points="'+p+'" class="paper-grain"/>' : '';
+    return '<polygon points="'+p+'" class="'+cls+'"/>'+grain;
+  }
+  function line(x1,y1,x2,y2,cls){var a=P(x1,y1),b=P(x2,y2);
+    return '<line x1="'+a[0].toFixed(1)+'" y1="'+a[1].toFixed(1)+'" x2="'+b[0].toFixed(1)+'" y2="'+b[1].toFixed(1)+'" class="'+cls+'"/>';}
+  function txt(x,y,s,cls){var a=P(x,y);
+    return '<text x="'+a[0].toFixed(1)+'" y="'+a[1].toFixed(1)+'" class="'+cls+'">'+s+'</text>';}
+  function fmt(n){return Math.abs(n-Math.round(n))<1e-9?String(Math.round(n)):(Math.round(n*10)/10).toFixed(1);}
+  function rot(p,m,deg){var r=deg*Math.PI/180,c=Math.cos(r),s=Math.sin(r),
+    dx=p[0]-m[0],dy=p[1]-m[1];return [m[0]+dx*c-dy*s,m[1]+dx*s+dy*c];}
+
+  var MODES=[
+    {id:'para',name:'平行四边形',steps:['看原图','沿高剪开','平移三角片','拼成长方形']},
+    {id:'tri', name:'三角形',    steps:['看原图','复制全等图形','旋转 180°','拼成平行四边形']},
+    {id:'trap',name:'梯形',      steps:['看原图','复制全等图形','旋转 180°','拼成平行四边形']},
+    {id:'combo',name:'组合图形',  steps:['看原图','画出分割线','分成两块','分别求面积再相加']}
+  ];
+  var REAL={
+    para:'小区里斜边的花坛、推拉门上的菱形格，剪拼后就是一张长方形草皮。',
+    tri:'红领巾、三角尺、路边的警示牌，两个完全一样的三角形能拼成平行四边形。',
+    trap:'水渠横截面、堤坝和梯田，上底短、下底长，用两个全等梯形就能推出面积。',
+    combo:'教室侧面的「房子形」墙面 = 长方形墙身 + 三角形屋顶，分开算再相加。'
+  };
+  var state={mode:'{{MODE}}',b:6,a:3,h:4,h1:3,h2:2,step:3,t:1,score:0,asked:0,quiz:null};
+  var targetT=1, playing=false, playTimer=null;
+
+  /* ---- 真实模型：所有读数只从这里来，单位统一为 cm / cm² ---- */
+  function model(){
+    var b=state.b,h=state.h,a=state.a,h1=state.h1,h2=state.h2,m=state.mode,S0,eq,why,lead;
+    if(m==='para'){S0=b*h;eq='S = b × h = '+fmt(b)+' cm × '+fmt(h)+' cm = '+fmt(S0)+' cm²';
+      why='沿高剪下左边的直角三角形，向右平移 b，拼成一个长 b、宽 h 的长方形。纸片形状变了，面积一点没变。';lead='平行四边形';}
+    else if(m==='tri'){S0=b*h/2;eq='2S = b × h → S = b × h ÷ 2 = '+fmt(b)+' × '+fmt(h)+' ÷ 2 = '+fmt(S0)+' cm²';
+      why='把两张完全一样的三角形彩色纸旋转 180° 拼在一起，正好是一张平行四边形纸，所以一个三角形是它的一半。';lead='三角形';}
+    else if(m==='trap'){S0=(a+b)*h/2;eq='2S = (a + b) × h → S = (a + b) × h ÷ 2 = ('+fmt(a)+' + '+fmt(b)+') × '+fmt(h)+' ÷ 2 = '+fmt(S0)+' cm²';
+      why='两张全等梯形旋转拼成一张底 (a+b)、高 h 的平行四边形，一张梯形占一半。';lead='梯形';}
+    else{S0=b*h1+b*h2/2;eq='S = 长方形 + 三角形 = '+fmt(b)+'×'+fmt(h1)+' + '+fmt(b)+'×'+fmt(h2)+'÷2 = '+fmt(b*h1)+' + '+fmt(b*h2/2)+' = '+fmt(S0)+' cm²';
+      why='沿着屋檐画一条分割线，把没学过的图形拆成长方形和三角形，分别算面积，再加起来。';lead='组合图形';}
+    return {S:S0,eq:eq,why:why,lead:lead,real:REAL[m]};
+  }
+
+  /* ---- 真实工作台：木桌、1 cm 方格纸、钢尺、剪刀、铭牌、斜射的自然光 ---- */
+  function bench(){
+    var s='<rect x="20" y="16" width="920" height="408" rx="16" class="desk"/>';
+    s+='<rect x="20" y="16" width="920" height="408" rx="16" class="desk-edge"/>';
+    for(var w=0;w<6;w++)s+='<path d="M 24 '+(48+w*62)+' Q 480 '+(40+w*62)+' 936 '+(48+w*62)+'" stroke="#7d5f3a" stroke-width="1" opacity=".16" fill="none"/>';
+    s+='<rect x="56" y="42" width="612" height="330" rx="5" class="sheet"/>';
+    s+='<rect x="56" y="42" width="612" height="330" rx="5" class="sheet-grid"/>';
+    s+='<rect x="56" y="42" width="612" height="330" rx="5" class="light-wash"/>';
+    [[34,30],[926,30],[34,410],[926,410]].forEach(function(c){
+      s+='<circle cx="'+c[0]+'" cy="'+c[1]+'" r="5" fill="#e6ddc9" stroke="#8a7758" stroke-width="1"/>'
+        +'<line x1="'+(c[0]-2.5)+'" y1="'+c[1]+'" x2="'+(c[0]+2.5)+'" y2="'+c[1]+'" stroke="#8a7758" stroke-width=".8"/>';});
+    /* 横向钢尺：每小格 1 cm，5 cm 一个长刻度 */
+    s+='<rect x="128" y="366" width="540" height="18" rx="3" class="ruler"/>';
+    s+='<line x1="128" y1="367" x2="668" y2="367" class="ruler-edge"/>';
+    for(var i=0;i<=14;i++){var X=OX+i*S;if(X>668)break;
+      s+='<line x1="'+X+'" y1="366" x2="'+X+'" y2="'+(i%5===0?378:373)+'" class="tick'+(i%5===0?' major':'')+'"/>';
+      if(i%5===0)s+='<text x="'+X+'" y="408" text-anchor="middle" class="ruler-cm">'+i+' cm</text>';}
+    /* 竖向钢尺 */
+    s+='<rect x="112" y="100" width="18" height="266" rx="3" class="ruler"/>';
+    s+='<line x1="113" y1="100" x2="113" y2="366" class="ruler-edge"/>';
+    for(var j=0;j<=7;j++){var Y=OY-j*S;
+      s+='<line x1="112" y1="'+Y+'" x2="'+(j%5===0?128:121)+'" y2="'+Y+'" class="tick'+(j%5===0?' major':'')+'"/>';
+      if(j%2===0)s+='<text x="107" y="'+(Y+3)+'" text-anchor="end" class="tick-label">'+j+'</text>';}
+    /* 铭牌与生活原型 */
+    s+='<rect x="146" y="48" width="176" height="20" rx="3" class="nameplate"/>';
+    s+='<text x="156" y="62" class="nameplate-text">EQUAL-AREA CUT &amp; PASTE</text>';
+    s+='<text x="340" y="63" class="scene-note">1 格 = 1 cm · 用尺量一量</text>';
+    /* 剪刀（放在纸片左上角，暗示要沿高剪开） */
+    s+='<g transform="translate(602,58) rotate(-18)" opacity=".9">'
+      +'<circle cx="0" cy="14" r="4.5" fill="none" stroke="#8d9498" stroke-width="2"/>'
+      +'<circle cx="10" cy="14" r="4.5" fill="none" stroke="#8d9498" stroke-width="2"/>'
+      +'<line x1="3" y1="10" x2="30" y2="-8" stroke="#b9c0c3" stroke-width="3" stroke-linecap="round"/>'
+      +'<line x1="13" y1="10" x2="30" y2="30" stroke="#b9c0c3" stroke-width="3" stroke-linecap="round"/>'
+      +'</g>';
+    return s;
+  }
+
+  /* ---- 每帧几何：模型 + 动画进度 t 生成带纸纹与投影的彩色纸片 ---- */
+  function geometry(){
+    var b=state.b,a=state.a,h=state.h,h1=state.h1,h2=state.h2,m=state.mode,t=state.t,step=state.step;
+    var base='',move='',copy='',guides='',dims='',shadow='';
+    var s=Math.min(1.6,b*0.28);
+    if(m==='para'){
+      var para=[[0,0],[b,0],[b+s,h],[s,h]];
+      var triA=[[0,0],[s,0],[s,h]];
+      var rest=[[s,0],[b,0],[b+s,h],[s,h]];
+      shadow=poly(para.map(function(p){return [p[0]+0.16,p[1]-0.16];}),'shape-shadow');
+      if(step===0){base=poly(para,'shape-main');}
+      else{
+        base=poly(rest,'shape-main');
+        guides+=line(s,0,s,h,'cut-line');
+        move=poly(triA.map(function(p){return [p[0]+b*t,p[1]+1.5*Math.sin(Math.PI*t)];}),'shape-move'+(step===2?' pending':''));
+        if(step>=3&&t>0.95)guides+=line(s,0,b+s,0,'guide')+line(s,h,b+s,h,'guide');
+      }
+      dims=line(0,-0.4,b,-0.4,'dim')+txt(b/2,-0.75,'b = '+fmt(b)+' cm','dim-text');
+      dims+=line(-0.5,0,-0.5,h,'dim')+txt(0.35,h/2,'h = '+fmt(h)+' cm','dim-text');
+    }else if(m==='tri'){
+      var p=b*0.45, T=[[0,0],[b,0],[p,h]], M=[(b+p)/2,h/2];
+      shadow=poly(T.map(function(q){return [q[0]+0.16,q[1]-0.16];}),'shape-shadow');
+      base=poly(T,'shape-main');
+      if(step===1)copy=poly(T.map(function(q){return [q[0]+0.28,q[1]+0.22];}),'shape-copy');
+      else if(step>=2){
+        copy=poly(T.map(function(q){return rot(q,M,180);}),'shape-copy'+(step===2?' pending':''));
+        if(step>=3)guides=line(p,h,b+p,h,'guide');
+      }
+      dims=line(0,-0.4,b,-0.4,'dim')+txt(b/2,-0.75,'b = '+fmt(b)+' cm','dim-text');
+      dims+=line(-0.5,0,-0.5,h,'dim')+txt(0.35,h/2,'h = '+fmt(h)+' cm','dim-text');
+    }else if(m==='trap'){
+      var aa=Math.min(a,b-1), c=(b-aa)/2;
+      var Q=[[0,0],[b,0],[c+aa,h],[c,h]], M2=[(b+c+aa)/2,h/2];
+      shadow=poly(Q.map(function(q){return [q[0]+0.16,q[1]-0.16];}),'shape-shadow');
+      base=poly(Q,'shape-main');
+      if(step===1)copy=poly(Q.map(function(q){return [q[0]+0.28,q[1]+0.22];}),'shape-copy');
+      else if(step>=2){
+        copy=poly(Q.map(function(q){return rot(q,M2,180);}),'shape-copy'+(step===2?' pending':''));
+        if(step>=3)guides=line(c,h,b+c+aa,h,'guide');
+      }
+      dims=line(0,-0.4,b,-0.4,'dim')+txt(b/2,-0.75,'b = '+fmt(b)+' cm','dim-text');
+      dims+=line(c,h+0.45,c+aa,h+0.45,'dim')+txt(c+aa/2,h+0.95,'a = '+fmt(aa)+' cm','dim-text');
+      dims+=line(-0.5,0,-0.5,h,'dim')+txt(0.35,h/2,'h = '+fmt(h)+' cm','dim-text');
+    }else{
+      var rect=[[0,0],[b,0],[b,h1],[0,h1]];
+      var roof=[[0,h1],[b,h1],[b/2,h1+h2]];
+      var off=0.55*t;
+      shadow=poly(rect.map(function(q){return [q[0]+0.16,q[1]-0.16];}),'shape-shadow');
+      base=poly(rect,'shape-main');
+      if(step>=1)guides=line(0,h1,b,h1,'cut-line');
+      move=poly(roof.map(function(q){return step>=3?[q[0],q[1]+off]:[q[0],q[1]];}),'shape-move');
+      dims=line(0,-0.4,b,-0.4,'dim')+txt(b/2,-0.75,'b = '+fmt(b)+' cm','dim-text');
+      dims+=line(-0.5,0,-0.5,h1,'dim')+txt(0.35,h1/2,'h₁ = '+fmt(h1)+' cm','dim-text');
+    }
+    return shadow+base+move+copy+guides+dims;
+  }
+
+  /* ---- 真实读数仪表：磨砂面板 + 液晶屏 + 单位 ---- */
+  function meter(){
+    var d=model(),m=state.mode;
+    var rows=[['底 / 下底 b',fmt(state.b)+' cm'],['高 h',fmt(m==='combo'?state.h1:state.h)+' cm']];
+    if(m==='trap')rows.splice(1,0,['上底 a',fmt(Math.min(state.a,state.b-1))+' cm']);
+    if(m==='combo')rows.push(['三角形高 h₂',fmt(state.h2)+' cm']);
+    var s='<rect x="686" y="56" width="236" height="310" rx="10" class="meter-box"/>';
+    s+='<circle cx="698" cy="68" r="3" fill="#c3bdaf"/><circle cx="910" cy="68" r="3" fill="#c3bdaf"/>';
+    s+='<circle cx="698" cy="354" r="3" fill="#c3bdaf"/><circle cx="910" cy="354" r="3" fill="#c3bdaf"/>';
+    s+='<text x="704" y="84" class="meter-key">AREA METER · 面积测量仪</text>';
+    s+='<line x1="704" y1="94" x2="904" y2="94" class="meter-rule"/>';
+    rows.forEach(function(r,i){var y=118+i*38;
+      s+='<text x="704" y="'+y+'" class="meter-key">'+r[0]+'</text>';
+      s+='<text x="704" y="'+(y+21)+'" class="meter-val">'+r[1]+'</text>';
+      s+='<line x1="704" y1="'+(y+28)+'" x2="904" y2="'+(y+28)+'" class="meter-rule"/>';});
+    var y2=118+rows.length*38+6;
+    s+='<rect x="700" y="'+y2+'" width="208" height="52" rx="5" class="lcd"/>';
+    s+='<text x="710" y="'+(y2+19)+'" class="meter-key">面积 S</text>';
+    s+='<text x="710" y="'+(y2+43)+'" class="lcd-text">'+fmt(d.S)+' cm²</text>';
+    s+='<text x="704" y="348" class="stamp">'+(state.step>=3?'✓ 等积变换完成 · 形状变了面积没变':'○ 逐步操作以完成变换')+'</text>';
+    return s;
+  }
+
+  var elBench=document.getElementById('bench'),elShape=document.getElementById('shape'),
+      elMeter=document.getElementById('meter'),elReadout=document.getElementById('readout');
+  elBench.innerHTML=bench();
+
+  function render(){
+    elShape.innerHTML=geometry();
+    elMeter.innerHTML=meter();
+    var d=model();
+    elReadout.textContent='S = '+fmt(d.S)+' cm²';
+    document.getElementById('fLead').textContent=d.lead;
+    document.getElementById('fEq').textContent=d.eq;
+    document.getElementById('fWhy').textContent=d.why;
+    document.getElementById('fReal').textContent=d.real;
+  }
+
+  /* ---- 控件 ---- */
+  function sliderDefs(){
+    var m=state.mode;
+    if(m==='trap')return [['b','下底 b (cm)',3,7,1],['a','上底 a (cm)',1,state.b-1,1],['h','高 h (cm)',2,7,1]];
+    if(m==='combo')return [['b','宽 b (cm)',3,9,1],['h1','墙身高 h₁ (cm)',1,5,1],['h2','屋顶高 h₂ (cm)',1,4,1]];
+    return [['b','底 b (cm)',2,9,1],['h','高 h (cm)',2,7,1]];
+  }
+  function buildSliders(){
+    var ds=sliderDefs();
+    ds.forEach(function(d){
+      var v=Number(state[d[0]]);
+      state[d[0]]=isFinite(v)?Math.max(d[2],Math.min(d[3],v)):d[2];
+    });
+    document.getElementById('sliders').innerHTML=ds.map(function(d){
+      return '<div class="slider"><label for="sl-'+d[0]+'">'+d[1]+'</label>'
+        +'<input id="sl-'+d[0]+'" type="range" data-k="'+d[0]+'" min="'+d[2]+'" max="'+d[3]+'" step="'+d[4]+'" value="'+state[d[0]]+'">'
+        +'<output data-o="'+d[0]+'">'+fmt(state[d[0]])+'</output></div>';
+    }).join('');
+    document.querySelectorAll('#sliders input').forEach(function(inp){
+      inp.addEventListener('input',function(){
+        state[inp.dataset.k]=Number(inp.value);
+        document.querySelector('[data-o="'+inp.dataset.k+'"]').textContent=fmt(state[inp.dataset.k]);
+        if(state.mode==='trap'&&inp.dataset.k==='b'){
+          var ai=document.querySelector('[data-k="a"]');
+          ai.max=state.b-1;
+          if(Number(ai.value)>state.b-1){ai.value=state.b-1;state.a=state.b-1;
+            document.querySelector('[data-o="a"]').textContent=fmt(state.a);}
+        }
+        render();
+      });
+    });
+  }
+{{SWITCHER}}
+  function buildSteps(){
+    var def=MODES.filter(function(m){return m.id===state.mode;})[0];
+    document.getElementById('steps').innerHTML=def.steps.map(function(s,i){
+      return '<button data-s="'+i+'" class="'+(state.step===i?'on':'ghost')+'">'+(i+1)+' '+s+'</button>';
+    }).join('')+'<button id="autoPlay" class="ghost">▶ 自动演示</button>';
+    document.querySelectorAll('#steps button[data-s]').forEach(function(btn){
+      btn.addEventListener('click',function(){stopPlay();setStep(Number(btn.dataset.s));});
+    });
+    document.getElementById('autoPlay').addEventListener('click',autoPlay);
+    updateTip(def);
+  }
+  function updateTip(def){
+    var tips=['先用尺看清底和高，每小格就是 1 cm。','沿虚线剪开，或者再拿一张全等的彩纸。',
+      '看这块纸怎样平移 / 翻转。','形状变了，面积一点没变 —— 读一读测量仪。'];
+    document.getElementById('stepTip').textContent=tips[state.step]||'';
+  }
+  function setStep(n){
+    state.step=n;targetT=n>=3?1:(n>=2?0.55:0);
+    var def=MODES.filter(function(m){return m.id===state.mode;})[0];
+    buildSteps();render();
+  }
+  function stopPlay(){if(playTimer){clearInterval(playTimer);playTimer=null;}playing=false;}
+  function autoPlay(){
+    stopPlay();setStep(0);var i=0;playing=true;
+    playTimer=setInterval(function(){i++;if(i>3){stopPlay();return;}setStep(i);},1100);
+  }
+
+  /* ---- 小练习：数值同样来自模型，不写死 ---- */
+  function randInt(a,b){return a+Math.floor(Math.random()*(b-a+1));}
+  function areaOf(m,p){
+    if(m==='para')return p.b*p.h;
+    if(m==='tri')return p.b*p.h/2;
+    if(m==='trap')return (p.a+p.b)*p.h/2;
+    return p.b*p.h1+p.b*p.h2/2;
+  }
+  function newQuiz(){
+    state.quizGen=(state.quizGen||0)+1;var gen=state.quizGen;
+    var m=state.mode,p={b:randInt(3,8),a:1,h:randInt(2,6),h1:randInt(1,4),h2:randInt(1,4)};
+    p.a=randInt(1,p.b-1);
+    var right=areaOf(m,p);
+    var cands=m==='para'?[p.b+p.h,right*2,p.b*2+p.h*2]:
+              m==='tri'?[p.b*p.h,p.b+p.h,p.b*p.h/3]:
+              m==='trap'?[(p.a+p.b)*p.h,p.a+p.b+p.h,p.b*p.h]:
+              [p.b*(p.h1+p.h2),p.b*p.h1+p.b*p.h2,p.b*p.h1];
+    cands=cands.concat([right+2,right-2,Math.max(1,Math.round(right/2))]);
+    var opts=[right];
+    for(var ci=0;ci<cands.length&&opts.length<4;ci++){
+      var d=cands[ci];
+      if(d>0&&opts.every(function(o){return Math.abs(o-d)>0.01;}))opts.push(d);
+    }
+    while(opts.length<4)opts.push(right+opts.length*7);
+    opts.sort(function(){return Math.random()-0.5;});
+    var q='';
+    if(m==='para')q='一块平行四边形彩纸：底 '+p.b+' cm，高 '+p.h+' cm，面积是多少？';
+    else if(m==='tri')q='一面三角形小红旗：底 '+p.b+' cm，高 '+p.h+' cm，面积是多少？';
+    else if(m==='trap')q='一段梯形水渠截面：上底 '+p.a+' cm，下底 '+p.b+' cm，高 '+p.h+' cm，面积是多少？';
+    else q='一面房子形墙面：宽 '+p.b+' cm、墙身高 '+p.h1+' cm，屋顶高 '+p.h2+' cm，总面积是多少？';
+    state.quiz={right:right,answered:false};
+    document.getElementById('qText').textContent=q;
+    document.getElementById('qOpts').innerHTML=opts.map(function(o){
+      return '<button data-v="'+o+'">'+fmt(o)+' cm²</button>';}).join('');
+    document.getElementById('qFb').textContent='';document.getElementById('qFb').className='feedback';
+    document.querySelectorAll('#qOpts button').forEach(function(btn){
+      btn.addEventListener('click',function(){
+        if(state.quiz.answered)return;state.quiz.answered=true;state.asked++;
+        var v=Number(btn.dataset.v),ok=Math.abs(v-state.quiz.right)<0.01;
+        if(ok)state.score++;
+        var fb=document.getElementById('qFb');
+        fb.className='feedback '+(ok?'ok':'bad');
+        fb.textContent=ok?'答对了！用的就是刚才剪拼出来的公式。':'再想想：正确答案是 '+fmt(state.quiz.right)+' cm²，注意先看清底和高。';
+        document.getElementById('score').textContent='答对 '+state.score+' / '+state.asked;
+        document.querySelectorAll('#qOpts button').forEach(function(b){
+          if(Math.abs(Number(b.dataset.v)-state.quiz.right)<0.01)b.classList.add('right');
+        });
+        if(!ok)btn.classList.add('wrong');
+        setTimeout(function(){if(gen===state.quizGen)newQuiz();},1800);
+      });
+    });
+  }
+
+  /* 平静缓动：动画进度指数跟随目标值 */
+  function tick(){
+    var d=targetT-state.t;
+    if(Math.abs(d)>0.0006){state.t+=d*0.11;render();}
+    else if(state.t!==targetT){state.t=targetT;render();}
+    requestAnimationFrame(tick);
+  }
+
+  buildTabs();buildSliders();buildSteps();newQuiz();render();requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

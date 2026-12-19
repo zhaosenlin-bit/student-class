@@ -1,0 +1,668 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{TITLE}}</title>
+<style>
+  :root{
+    --page:#eef1ec; --card:#fdfefb; --ink:#222a26; --muted:#77827b; --line:#d5ded4;
+    --accent:#2f7d68; --accent-deep:#205a4b; --warm:#c47a2c; --blue:#3f6fa8;
+    --ok:#2f7d55; --bad:#bd4a3c; --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;padding:18px;color:var(--ink);font:14px/1.6 system-ui,-apple-system,"Microsoft YaHei",sans-serif;
+       background:radial-gradient(1100px 520px at 50% -12%,#f8fbf6 0%,#eef1ec 62%,#e0e7df 100%)}
+  .card{position:relative;max-width:1080px;margin:0 auto;background:var(--card);
+        border:1px solid #cbd6ca;border-radius:12px;padding:44px 18px 40px;
+        box-shadow:0 1px 1px #0000000d,0 10px 30px #283c301c,inset 0 1px 0 #fff}
+  .corner{position:absolute;font:11px var(--mono);letter-spacing:.06em;color:var(--muted)}
+  .corner.fig{top:14px;left:20px}
+  .corner.title{top:14px;right:20px;font-size:12px;color:var(--ink);letter-spacing:.12em}
+  .corner.hint{bottom:12px;left:20px}
+  .corner.readout{bottom:10px;right:20px;font:15px var(--mono);color:var(--accent-deep);font-variant-numeric:tabular-nums}
+  #stage{display:block;width:100%;height:auto;border-radius:8px}
+  .room{fill:url(#room)}
+  .bench{fill:url(#wood);stroke:#8b7351;stroke-width:1.4}
+  .grid{stroke:#dfe7dc;stroke-width:.7}
+  .tile{stroke:#d3ddd2;stroke-width:.8}
+  .frame{fill:url(#metal);stroke:#9aa6a0;stroke-width:1}
+  .screw{fill:#c9d2ca;stroke:#9aa79e;stroke-width:.8}
+  .tick{stroke:#98a69b;stroke-width:1}
+  .tick-label{fill:#7e8b81;font:9px var(--mono)}
+  .plate-text{fill:#4b5a50;font:9px var(--mono);letter-spacing:.08em}
+  .label{fill:#42544a;font:11px var(--mono)}
+  .label-strong{fill:var(--accent-deep);font:12px var(--mono)}
+  .beam{stroke:#f4cf63;stroke-width:2.6;stroke-linecap:round;filter:url(#glow)}
+  .beam-soft{stroke:#f8e3a6;stroke-width:1.3;stroke-linecap:round;opacity:.9}
+  .beam-cone{fill:url(#beamCone);opacity:.55}
+  .lamp-glow{fill:url(#lampGlow)}
+  .obj-wood{fill:url(#woodObj);stroke:#7e5a34;stroke-width:1.4}
+  .wood-line{stroke:#8b6339;stroke-width:.8;opacity:.5}
+  .screen{fill:url(#screen);stroke:#8d9b91;stroke-width:1.6}
+  .screen-stand{stroke:#8d9b91;stroke-width:3;stroke-linecap:round}
+  .shadow-area{fill:#25332b;opacity:.68;filter:url(#blur)}
+  .flash-body{fill:url(#metalDark);stroke:#5c6660;stroke-width:1.2}
+  .flash-ring{fill:#e8c85a;stroke:#a37f1e;stroke-width:1.4}
+  .hud-box{fill:url(#instrument);stroke:#c3d0c4;stroke-width:1.2;filter:url(#lift)}
+  .hud-key{fill:#75837a;font:10px var(--mono);letter-spacing:.05em}
+  .hud-val{fill:#25382f;font:18px var(--mono);font-variant-numeric:tabular-nums}
+  .hud-rule{stroke:#d8e2d8;stroke-width:1}
+  .lcd{fill:url(#lcd);stroke:#a9c3b2;stroke-width:1}
+  .lcd-text{fill:#174a38;font:15px var(--mono);font-variant-numeric:tabular-nums}
+  .bar-bg{fill:#dde7dd}
+  .bar-fg{fill:url(#barFill)}
+  .step-node{fill:#f3f8f2;stroke:#bccdbf;stroke-width:1.2}
+  .step-node.on{fill:var(--accent);stroke:var(--accent-deep)}
+  .step-num{fill:#6b7a6f;font:11px var(--mono);text-anchor:middle}
+  .step-num.on{fill:#fff}
+  .step-text{fill:#6f7f73;font:10px var(--mono);text-anchor:middle}
+  .step-line{stroke:#bccdbf;stroke-width:1.4}
+  .soil-line{stroke:#a38a64;stroke-width:1}
+  .soil-label{fill:#5c4a31;font:10px var(--mono)}
+  .rain{stroke:#78aed2;stroke-width:1.7;stroke-linecap:round}
+  .water-line{stroke:#6fa9c4;stroke-width:2;fill:none}
+  .glass{fill:url(#glass);stroke:#9fbec4;stroke-width:2}
+  .water{fill:url(#water)}
+  .gravel{fill:url(#gravel)}
+  .plant{stroke:#2f7a4b;stroke-width:2.4;fill:none;stroke-linecap:round}
+  .leaf{fill:#4a9b60;stroke:#2f7a4b;stroke-width:.8}
+  .fish-s{fill:url(#fishOrange);stroke:#a9682f;stroke-width:1}
+  .fish-b{fill:url(#fishRed);stroke:#8c5353;stroke-width:1}
+  .fish-eye{fill:#26332c}
+  .bubble{fill:#fff;stroke:#a9cfda;stroke-width:1;opacity:.85}
+  .jar-shine{fill:#fff;opacity:.35}
+  .cloud{fill:#dfe9ee;stroke:#b9cbd3;stroke-width:1}
+  .panel{max-width:1080px;margin:14px auto 0;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 18px;box-shadow:0 6px 20px #283c3012}
+  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+  .row:last-child{margin-bottom:0}
+  .tabs{display:flex;flex-wrap:wrap;gap:6px}
+  .solo-chip{display:inline-block;background:var(--accent-deep);color:#fff;border-radius:6px;padding:6px 12px;font-weight:600;
+             box-shadow:inset 0 1px 0 #ffffff30,0 2px 6px #205a4b30}
+  button{font:inherit;color:var(--ink);background:linear-gradient(#fbfdfb,#eef3ed);border:1px solid var(--line);
+         border-radius:6px;padding:6px 12px;cursor:pointer;transition:background .15s,border-color .15s,transform .1s}
+  button:hover{background:#e5eee5}
+  button:active{transform:translateY(1px)}
+  button.on{background:linear-gradient(#368a72,#2f7d68);border-color:var(--accent-deep);color:#fff}
+  button.ghost{background:transparent}
+  .done{color:var(--ok);font-weight:600}
+  .on.done{color:#fff}
+  .slider{display:flex;align-items:center;gap:8px;background:linear-gradient(#fafcf9,#f0f5ef);border:1px solid var(--line);
+          border-radius:6px;padding:5px 10px;box-shadow:inset 0 1px 0 #fff}
+  .slider label{font-size:12px;color:var(--muted);white-space:nowrap}
+  .slider input[type=range]{width:120px;accent-color:var(--accent)}
+  .slider output{font:12px var(--mono);min-width:52px;text-align:right;color:var(--accent-deep);font-variant-numeric:tabular-nums}
+  .step-label{font-size:12px;color:var(--muted);margin-left:auto}
+  .back{margin-left:12px;font:12px var(--mono);color:var(--accent-deep);text-decoration:none;
+        border-bottom:1px dashed var(--accent);padding-bottom:1px}
+  .back:hover{color:var(--accent)}
+  .formula{max-width:1080px;margin:14px auto 0;background:linear-gradient(#f1f8f3,#e8f3ec);border:1px solid #cfe2d6;
+           border-left:4px solid var(--accent);border-radius:8px;padding:12px 16px;box-shadow:0 6px 20px #2f7d6812}
+  .formula .lead{font-size:12px;color:var(--muted);margin-bottom:4px}
+  .formula .eq{font:15px var(--mono);color:var(--accent-deep)}
+  .formula .why{font-size:13px;color:#455a4d;margin-top:6px}
+  .formula .real{font-size:12px;color:#5d6b5f;margin-top:6px;border-top:1px dashed #c6ddce;padding-top:6px}
+  .quiz{max-width:1080px;margin:14px auto 0;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 18px}
+  .quiz h3{margin:0 0 8px;font-size:14px;font-weight:600}
+  .quiz .q{font-size:15px;margin-bottom:10px}
+  .opts{display:flex;flex-wrap:wrap;gap:8px}
+  .feedback{margin-top:10px;font-size:13px;min-height:20px}
+  .feedback.ok{color:var(--ok)}.feedback.bad{color:var(--bad)}
+  .opts button.right{background:var(--ok);border-color:var(--ok);color:#fff}
+  .opts button.wrong{background:#fbe9e6;border-color:var(--bad);color:var(--bad)}
+  .score{float:right;font:12px var(--mono);color:var(--muted)}
+  @keyframes fall{from{transform:translateY(-16px);opacity:0}20%{opacity:1}to{transform:translateY(26px);opacity:0}}
+  @keyframes rise{from{transform:translateY(10px);opacity:0}30%{opacity:.9}to{transform:translateY(-32px);opacity:0}}
+  @keyframes swim{0%{transform:translateX(0)}50%{transform:translateX(30px)}100%{transform:translateX(0)}}
+  @keyframes sway{0%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}100%{transform:rotate(-3deg)}}
+  @keyframes drift{0%{transform:translate(0,0);opacity:.2}50%{opacity:.8}100%{transform:translate(8px,-10px);opacity:0}}
+  .rain-drop{animation:fall 1.1s linear infinite}
+  .bub{animation:rise 2.6s linear infinite}
+  .swim{animation:swim 6s ease-in-out infinite}
+  .swim-slow{animation:swim 9s ease-in-out infinite}
+  .sway{animation:sway 4s ease-in-out infinite;transform-origin:center bottom}
+  .dust{animation:drift 5s ease-in-out infinite}
+  @media (max-width:720px){body{padding:8px}.card{padding:38px 8px 34px}.slider input[type=range]{width:80px}}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+
+<div class="card">
+  <div class="corner fig">{{FIG}}</div>
+  <div class="corner title">{{CORNER}}</div>
+  <svg id="stage" viewBox="0 0 960 440" role="img" aria-label="{{ARIA}}">
+    <defs>
+      <linearGradient id="room" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#fbfdf8"/><stop offset=".6" stop-color="#eef4ec"/><stop offset="1" stop-color="#dde8dc"/>
+      </linearGradient>
+      <linearGradient id="wood" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#c9a979"/><stop offset="1" stop-color="#9a7850"/>
+      </linearGradient>
+      <linearGradient id="woodObj" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#e0bd8c"/><stop offset="1" stop-color="#b08853"/>
+      </linearGradient>
+      <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#f4f7f5"/><stop offset=".45" stop-color="#cfd8d2"/><stop offset="1" stop-color="#a6b3aa"/>
+      </linearGradient>
+      <linearGradient id="metalDark" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#7d8a83"/><stop offset=".45" stop-color="#4f5c56"/><stop offset="1" stop-color="#333f39"/>
+      </linearGradient>
+      <linearGradient id="screen" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e9eee7"/>
+      </linearGradient>
+      <linearGradient id="instrument" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#fcfdf9"/><stop offset="1" stop-color="#e8eee7"/>
+      </linearGradient>
+      <linearGradient id="lcd" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#d7ecdc"/><stop offset="1" stop-color="#b7d9c3"/>
+      </linearGradient>
+      <linearGradient id="barFill" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="#6fbf93"/><stop offset="1" stop-color="#2f7d68"/>
+      </linearGradient>
+      <linearGradient id="beamCone" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="#ffe9a3" stop-opacity=".85"/><stop offset="1" stop-color="#ffe9a3" stop-opacity="0"/>
+      </linearGradient>
+      <radialGradient id="lampGlow"><stop offset="0" stop-color="#fff2b0" stop-opacity=".95"/><stop offset="1" stop-color="#fff2b0" stop-opacity="0"/></radialGradient>
+      <radialGradient id="brass" cx=".35" cy=".3"><stop offset="0" stop-color="#fff4cd"/><stop offset=".5" stop-color="#d7ad52"/><stop offset="1" stop-color="#8c6520"/></radialGradient>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#cfe3ee"/><stop offset="1" stop-color="#edf3ea"/>
+      </linearGradient>
+      <linearGradient id="soilA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eadfc4"/><stop offset="1" stop-color="#d9c49c"/></linearGradient>
+      <linearGradient id="soilB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dcc49c"/><stop offset="1" stop-color="#c6a477"/></linearGradient>
+      <linearGradient id="soilC" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9a77c"/><stop offset="1" stop-color="#ae8659"/></linearGradient>
+      <linearGradient id="soilD" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b28c60"/><stop offset="1" stop-color="#8e6a45"/></linearGradient>
+      <linearGradient id="river" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9d6e5"/><stop offset="1" stop-color="#5e9fbb"/></linearGradient>
+      <linearGradient id="glass" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="#ffffff" stop-opacity=".65"/><stop offset=".18" stop-color="#e8f5f6" stop-opacity=".35"/>
+        <stop offset=".8" stop-color="#dceef0" stop-opacity=".28"/><stop offset="1" stop-color="#ffffff" stop-opacity=".7"/>
+      </linearGradient>
+      <linearGradient id="water" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#cfeaf0" stop-opacity=".85"/><stop offset="1" stop-color="#8fc3d2" stop-opacity=".9"/>
+      </linearGradient>
+      <linearGradient id="fishOrange" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd09a"/><stop offset="1" stop-color="#e1914c"/></linearGradient>
+      <linearGradient id="fishRed" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e8b3ae"/><stop offset="1" stop-color="#b97070"/></linearGradient>
+      <pattern id="gravel" width="22" height="16" patternUnits="userSpaceOnUse">
+        <rect width="22" height="16" fill="#d9c9a7"/>
+        <circle cx="5" cy="5" r="2.2" fill="#b9a17b"/><circle cx="16" cy="11" r="2.6" fill="#c8b18c"/>
+        <circle cx="11" cy="2" r="1.5" fill="#a89170"/>
+      </pattern>
+      <pattern id="soilSpeck" width="16" height="12" patternUnits="userSpaceOnUse">
+        <circle cx="3" cy="4" r=".8" fill="#7a6040" opacity=".22"/><circle cx="12" cy="9" r="1" fill="#fff" opacity=".25"/>
+      </pattern>
+      <filter id="lift" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#2c4032" flood-opacity=".22"/></filter>
+      <filter id="blur" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.4"/></filter>
+      <filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.4"/></filter>
+    </defs>
+    <g id="board"></g><g id="scene"></g><g id="hud"></g>
+  </svg>
+  <div class="corner hint">{{HINT}}</div>
+  <div class="corner readout" id="readout">—</div>
+</div>
+
+<div class="panel">
+  <div class="row"><div class="tabs" id="units"></div></div>
+  <div class="row" id="sliders"></div>
+  <div class="row"><div class="tabs" id="steps"></div><span class="step-label" id="stepTip"></span><a class="back" href="/courseware/lq-science-g5-units?local=1">← 返回实验中心</a></div>
+</div>
+
+<div class="formula">
+  <div class="lead">这个实验在说明 · <span id="fLead"></span></div>
+  <div class="eq" id="fEq"></div>
+  <div class="why" id="fWhy"></div>
+  <div class="real">真实情境 · <span id="fReal"></span></div>
+</div>
+
+<div class="quiz">
+  <h3>想一想 <span class="score" id="score">答对 0 / 0</span></h3>
+  <div class="q" id="qText"></div>
+  <div class="opts" id="qOpts"></div>
+  <div class="feedback" id="qFb"></div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  /* 父页面的启动握手（课件运行在 sandbox iframe 中） */
+  var cid=(location.pathname.split('/').filter(Boolean).pop()||'').replace(/\.html$/,'');
+  function handshake(p){try{parent.postMessage({version:1,type:'xiaobai:courseware-startup',courseId:cid,phase:p},'*');}catch(e){}}
+  handshake('document-loaded');
+  window.addEventListener('load',function(){handshake('ready');});
+  setTimeout(function(){handshake('ready');},1500);
+
+  function fmt(n){return Math.abs(n-Math.round(n))<1e-9?String(Math.round(n)):(Math.round(n*10)/10).toFixed(1);}
+  function fx(n){return (Math.round(n*100)/100).toFixed(2);}
+  var UNITS=[
+    {id:'light',name:'① 光',steps:['打开手电','光沿直线','被木块挡住','屏上量影子']},
+    {id:'time', name:'② 计量时间',steps:['拉开摆球','放手摆动','用秒表计时','改变摆长']},
+    {id:'earth',name:'③ 地球表面',steps:['沉积成层','地壳抬升','下雨冲刷','量峡谷深度']},
+    {id:'eco',  name:'④ 生物与环境',steps:['铺砂石种草','放入小鱼','放入大鱼','读溶氧仪']}
+  ];
+  var REAL={
+    light:'操场上，太阳越低，旗杆和你的影子越长；手电筒、木块和白屏就是缩小版的现场。',
+    time:'老式摆钟靠摆的等时性走时；摆长调到 1 m 左右，一个来回大约 2 s。',
+    earth:'雨后的山坡、河边的峡谷，都是雨水一层层冲刷岩层留下的痕迹，通常以毫米/年计。',
+    eco:'课桌上的生态瓶：水草造氧，小鱼吃食，溶氧太低鱼会浮头，数量配得刚好才稳定。'
+  };
+  /* 全部改成真实单位：cm、m、s、次/分、mm、年、g、mg/L */
+  var state={unit:'{{UNIT}}',step:3,d1:100,d2:40,ho:50,L:0.8,rain:3,years:3,
+             plants:4,fish:3,big:1,score:0,asked:0,quiz:null,visited:{}};
+  var clock=0,last=0;
+
+  /* ---- 四个真实模型，读数与画面都由它们驱动 ---- */
+  function lightModel(p){
+    var shadow=p.ho*(1+p.d2/p.d1);              /* 相似三角形，单位 cm */
+    return {shadow:shadow,screenH:140,clipped:shadow>140,
+            eq:'影子高 = 物高 × (d₁ + d₂) ÷ d₁ = '+fmt(p.ho)+' × ('+fmt(p.d1)+'+'+fmt(p.d2)+') ÷ '+fmt(p.d1)+' = '+fx(shadow)+' cm'};
+  }
+  function timeModel(p){
+    var g=9.8,T=2*Math.PI*Math.sqrt(p.L/g);
+    return {T:T,perMin:60/T,eq:'T = 2π√(L/g) = 2π√('+fx(p.L)+' ÷ 9.8) = '+fx(T)+' s，1 分钟约摆动 '+fmt(60/T)+' 次'};
+  }
+  function earthModel(p){
+    var d=Math.min(20,0.8*p.rain*p.years);      /* mm，课堂模型 */
+    return {depth:d,sediment:d*1.6,
+            eq:'侵蚀深度 ≈ 0.8 mm/年 × 雨量 '+p.rain+' 级 × '+p.years+' 年 = '+fx(d)+' mm；带走泥沙约 '+fx(d*1.6)+' g'};
+  }
+  function ecoModel(p){
+    var oxy=2*p.plants-(p.fish+1.5*p.big), food=p.plants-(0.8*p.fish+1.2*p.big);
+    var stable=Math.max(0,Math.min(100,100-Math.abs(oxy)*9-Math.abs(food)*8));
+    return {oxy:oxy,food:food,stable:stable,
+            eq:'溶氧余量 = 2×水草 −(小鱼+1.5×大鱼) = '+fmt(oxy)+' mg/L；食物余量 '+fmt(food)+' 份/天；稳定度 '+fmt(stable)+'%'};
+  }
+  function current(){
+    if(state.unit==='light')return lightModel(state);
+    if(state.unit==='time')return timeModel(state);
+    if(state.unit==='earth')return earthModel(state);
+    return ecoModel(state);
+  }
+
+  /* ---- 实验室背景：窗光、木台、瓷砖地面、金属框 ---- */
+  function board(){
+    var s='<rect x="20" y="16" width="920" height="408" rx="16" class="room"/>';
+    s+='<rect x="24" y="20" width="912" height="400" rx="14" fill="none" stroke="#cfdcd0" stroke-width="1.2"/>';
+    [[40,36],[904,36],[40,388],[904,388]].forEach(function(c){
+      s+='<circle cx="'+c[0]+'" cy="'+c[1]+'" r="6" class="screw"/>';});
+    /* 窗光斜射 */
+    s+='<polygon points="36,40 300,40 190,376 36,376" fill="#fff7d6" opacity=".20"/>';
+    for(var i=0;i<=20;i++)s+='<line x1="'+(60+i*40)+'" y1="60" x2="'+(60+i*40)+'" y2="376" class="grid"/>';
+    for(var j=0;j<=8;j++)s+='<line x1="60" y1="'+(60+j*40)+'" x2="860" y2="'+(60+j*40)+'" class="grid"/>';
+    s+='<rect x="60" y="44" width="204" height="18" rx="3" class="frame"/>';
+    s+='<text x="70" y="56" class="plate-text">SCIENCE BENCH · GRADE 5</text>';
+    /* 台面木边 */
+    s+='<rect x="36" y="326" width="630" height="14" rx="3" class="bench"/>';
+    s+='<rect x="36" y="340" width="630" height="6" rx="2" fill="#7c5f3e" opacity=".55"/>';
+    return s;
+  }
+
+  /* ---- 站点流程条 ---- */
+  function flow(){
+    var u=UNITS.filter(function(x){return x.id===state.unit;})[0],s='';
+    var x0=112,gap=158;
+    s+='<line x1="'+x0+'" y1="386" x2="'+(x0+gap*3)+'" y2="386" class="step-line"/>';
+    u.steps.forEach(function(name,i){
+      var x=x0+gap*i,on=i<=state.step;
+      s+='<circle cx="'+x+'" cy="386" r="13" class="step-node'+(on?' on':'')+'"/>';
+      s+='<text x="'+x+'" y="390" class="step-num'+(on?' on':'')+'">'+(i+1)+'</text>';
+      s+='<text x="'+x+'" y="410" class="step-text">'+name+'</text>';
+    });
+    return s;
+  }
+
+  /* ---- 实验一：手电筒、木块、白屏、软影子 ---- */
+  function lightScene(){
+    var m=lightModel(state),U=2,X0=110,GY=326;   /* U = 2 px / cm */
+    var xObj=X0+state.d1*U, xScr=X0+(state.d1+state.d2)*U;
+    var yTop=GY-state.ho*U, yShadow=GY-Math.min(m.shadow,m.screenH)*U;
+    var s='<text x="70" y="86" class="label-strong">实验 01 · 光的直线传播与影子</text>';
+    s+='<text x="70" y="104" class="label">手电筒 → 木块 → 白屏，用卷尺量一量</text>';
+    /* 地面瓷砖 + 卷尺刻度 */
+    for(var i=0;i<=14;i++)s+='<line x1="'+(70+i*40)+'" y1="'+GY+'" x2="'+(70+i*40)+'" y2="'+(GY+30)+'" class="tile"/>';
+    s+='<line x1="70" y1="'+(GY+16)+'" x2="630" y2="'+(GY+16)+'" stroke="#a9b6ac" stroke-width="1"/>';
+    for(var q=0;q<=7;q++){var X=70+q*80;
+      s+='<line x1="'+X+'" y1="'+(GY+16)+'" x2="'+X+'" y2="'+(GY+22)+'" class="tick"/>'
+        +'<text x="'+X+'" y="'+(GY+34)+'" text-anchor="middle" class="tick-label">'+(q*40)+' cm</text>';}
+    /* 手电筒 */
+    s+='<circle cx="'+(X0+8)+'" cy="'+GY+'" r="30" class="lamp-glow"/>';
+    s+='<rect x="'+(X0-46)+'" y="'+(GY-13)+'" width="58" height="26" rx="8" class="flash-body"/>';
+    s+='<path d="M '+(X0+12)+' '+(GY-15)+' L '+(X0+26)+' '+(GY-9)+' L '+(X0+26)+' '+(GY+9)+' L '+(X0+12)+' '+(GY+15)+' Z" class="flash-body"/>';
+    s+='<ellipse cx="'+(X0+26)+'" cy="'+GY+'" rx="5" ry="10" class="flash-ring"/>';
+    s+='<rect x="'+(X0-40)+'" y="'+(GY-9)+'" width="12" height="18" rx="3" fill="#c9a94a" opacity=".8"/>';
+    s+='<text x="'+(X0-46)+'" y="'+(GY+26)+'" class="label">手电筒</text>';
+    /* 光锥与光线 */
+    if(state.step>=1){
+      s+='<polygon points="'+(X0+26)+','+(GY-8)+' '+xScr+','+(yShadow-4)+' '+xScr+','+(GY+2)+' '+(X0+26)+','+(GY+8)+'" class="beam-cone"/>';
+      s+='<line x1="'+(X0+26)+'" y1="'+GY+'" x2="'+xScr+'" y2="'+GY+'" class="beam-soft"/>';
+    }
+    if(state.step>=2){
+      s+='<line x1="'+(X0+26)+'" y1="'+GY+'" x2="'+xObj+'" y2="'+yTop+'" class="beam"/>';
+      s+='<line x1="'+(X0+26)+'" y1="'+GY+'" x2="'+xScr+'" y2="'+yShadow+'" class="beam-soft"/>';
+    }
+    /* 木块（木纹 + 投影） */
+    s+='<rect x="'+(xObj-9)+'" y="'+yTop+'" width="18" height="'+(GY-yTop)+'" class="obj-wood" rx="2"/>';
+    for(var w=1;w<4;w++)s+='<line x1="'+(xObj-9)+'" y1="'+(yTop+w*(GY-yTop)/4)+'" x2="'+(xObj+9)+'" y2="'+(yTop+w*(GY-yTop)/4)+'" class="wood-line"/>';
+    s+='<text x="'+xObj+'" y="'+(yTop-9)+'" text-anchor="middle" class="label">木块 '+fmt(state.ho)+' cm</text>';
+    /* 白屏 */
+    var scrTop=GY-m.screenH*U;
+    s+='<rect x="'+xScr+'" y="'+scrTop+'" width="13" height="'+(GY-scrTop)+'" class="screen"/>';
+    s+='<line x1="'+(xScr+6)+'" y1="'+GY+'" x2="'+(xScr+6)+'" y2="'+(GY+14)+'" class="screen-stand"/>';
+    s+='<line x1="'+(xScr-12)+'" y1="'+(GY+14)+'" x2="'+(xScr+24)+'" y2="'+(GY+14)+'" class="screen-stand"/>';
+    if(state.step>=3){
+      s+='<rect x="'+(xScr+14)+'" y="'+yShadow+'" width="30" height="'+(GY-yShadow)+'" rx="3" class="shadow-area"/>';
+      s+='<text x="'+(xScr+48)+'" y="'+(yShadow-8)+'" text-anchor="end" class="label-strong">影子 '+fx(m.shadow)+' cm</text>';
+      if(m.clipped)s+='<text x="'+(xScr+48)+'" y="'+(yShadow+11)+'" text-anchor="end" class="label">已超出白屏</text>';
+    }
+    s+='<line x1="'+xObj+'" y1="'+(GY+20)+'" x2="'+xScr+'" y2="'+(GY+20)+'" stroke="#9fb3a4" stroke-width="1" stroke-dasharray="3 4"/>';
+    s+='<text x="'+((xObj+xScr)/2)+'" y="'+(GY+46)+'" text-anchor="middle" class="label">d₂ = '+fmt(state.d2)+' cm</text>';
+    s+='<text x="'+((X0+xObj)/2)+'" y="'+(GY+46)+'" text-anchor="middle" class="label">d₁ = '+fmt(state.d1)+' cm</text>';
+    /* 空气中的微尘 */
+    for(var d=0;d<6;d++)s+='<circle class="dust" style="animation-delay:'+(d*0.7)+'s" cx="'+(200+d*62)+'" cy="'+(180+(d%3)*38)+'" r="1.6" fill="#c9b77a" opacity=".5"/>';
+    return s+flow();
+  }
+
+  /* ---- 实验二：木架单摆、黄铜摆球、秒表、钢尺 ---- */
+  function timeScene(){
+    var m=timeModel(state),cx=330,cy=110,len=95+state.L*95;
+    var phase=clock/m.T, th=0.42*Math.cos(2*Math.PI*phase);
+    var bx=cx+len*Math.sin(th),by=cy+len*Math.cos(th);
+    var s='<text x="70" y="86" class="label-strong">实验 02 · 摆的等时性</text>';
+    s+='<text x="70" y="104" class="label">木架 + 黄铜摆球 + 秒表 + 钢尺</text>';
+    /* 木架 */
+    s+='<rect x="232" y="'+(cy-8)+'" width="196" height="14" rx="4" class="obj-wood"/>';
+    s+='<rect x="248" y="'+cy+'" width="12" height="218" rx="3" class="obj-wood"/>';
+    s+='<rect x="400" y="'+cy+'" width="12" height="218" rx="3" class="obj-wood"/>';
+    s+='<rect x="228" y="326" width="204" height="12" rx="3" class="obj-wood"/>';
+    s+='<rect x="228" y="338" width="204" height="5" rx="2" fill="#7c5f3e" opacity=".6"/>';
+    /* 摆动弧线 */
+    s+='<path d="M '+(cx-len*Math.sin(0.42))+' '+(cy+len*Math.cos(0.42))+' A '+len+' '+len+' 0 0 0 '+(cx+len*Math.sin(0.42))+' '+(cy+len*Math.cos(0.42))+'" fill="none" stroke="#c6d5c7" stroke-width="1.3" stroke-dasharray="4 5"/>';
+    /* 摆绳与摆球 */
+    s+='<line x1="'+cx+'" y1="'+cy+'" x2="'+bx.toFixed(1)+'" y2="'+by.toFixed(1)+'" stroke="#6f7a72" stroke-width="1.8"/>';
+    s+='<circle cx="'+cx+'" cy="'+cy+'" r="5" fill="#8a958d" stroke="#5c665f" stroke-width="1"/>';
+    s+='<circle cx="'+bx.toFixed(1)+'" cy="'+by.toFixed(1)+'" r="16" fill="url(#brass)" stroke="#7b5a1e" stroke-width="1.2" filter="url(#lift)"/>';
+    s+='<circle cx="'+(bx-5).toFixed(1)+'" cy="'+(by-6).toFixed(1)+'" r="4" fill="#fff8d8" opacity=".65"/>';
+    /* 钢尺量摆长 */
+    s+='<rect x="'+(cx+62)+'" y="'+cy+'" width="16" height="'+len+'" rx="3" fill="url(#metal)" stroke="#9aa6a0" stroke-width="1"/>';
+    for(var k=0;k<=5;k++){var Y=cy+len*k/5;
+      s+='<line x1="'+(cx+62)+'" y1="'+Y+'" x2="'+(cx+70)+'" y2="'+Y+'" class="tick"/>';}
+    s+='<text x="'+(cx+84)+'" y="'+(cy+len/2)+'" class="label">L = '+fx(state.L)+' m</text>';
+    /* 秒表 */
+    var sx=545,sy=196;
+    s+='<circle cx="'+sx+'" cy="'+sy+'" r="52" fill="url(#metal)" stroke="#8e9a93" stroke-width="2" filter="url(#lift)"/>';
+    s+='<circle cx="'+sx+'" cy="'+sy+'" r="42" fill="#fbfdf9" stroke="#cbd8ce" stroke-width="1"/>';
+    for(var t=0;t<12;t++){var a=t*Math.PI/6;
+      s+='<line x1="'+(sx+34*Math.sin(a)).toFixed(1)+'" y1="'+(sy-34*Math.cos(a)).toFixed(1)+'" x2="'+(sx+39*Math.sin(a)).toFixed(1)+'" y2="'+(sy-39*Math.cos(a)).toFixed(1)+'" class="tick"/>';}
+    var hand=(clock/m.T)%1*2*Math.PI;
+    s+='<line x1="'+sx+'" y1="'+sy+'" x2="'+(sx+30*Math.sin(hand)).toFixed(1)+'" y2="'+(sy-30*Math.cos(hand)).toFixed(1)+'" stroke="#2f7d68" stroke-width="2.4" stroke-linecap="round"/>';
+    s+='<circle cx="'+sx+'" cy="'+sy+'" r="3.5" fill="#2f7d68"/>';
+    s+='<text x="'+sx+'" y="'+(sy+68)+'" text-anchor="middle" class="label-strong">T = '+fx(m.T)+' s · '+fmt(m.perMin)+' 次/分</text>';
+    s+='<text x="70" y="364" class="label">摆长越长，来回一次越久；同一个摆，每次用的时间几乎相同。</text>';
+    return s+flow();
+  }
+
+  /* ---- 实验三：分层岩层、雨云、径流、雨量计 ---- */
+  function earthScene(){
+    var m=earthModel(state),x0=90,x1=560,y0=300,lh=38,cx=325;
+    var s='<text x="70" y="86" class="label-strong">实验 03 · 流水侵蚀与地表变化</text>';
+    s+='<text x="70" y="104" class="label">岩层标本 + 人工降雨 + 雨量计</text>';
+    /* 天空与云 */
+    s+='<rect x="60" y="112" width="500" height="56" fill="url(#sky)" opacity=".55"/>';
+    s+='<g class="cloud"><ellipse cx="330" cy="128" rx="58" ry="17"/><ellipse cx="370" cy="122" rx="42" ry="20"/><ellipse cx="292" cy="132" rx="34" ry="14"/></g>';
+    var fills=['url(#soilA)','url(#soilB)','url(#soilC)','url(#soilD)'];
+    var names=['表土 · 腐殖层','砂岩层','粉砂层','砾岩层'];
+    for(var i=0;i<4;i++){
+      var y=y0-(i+1)*lh;
+      s+='<rect x="'+x0+'" y="'+y+'" width="'+(x1-x0)+'" height="'+lh+'" fill="'+fills[i]+'" class="soil-line"/>';
+      s+='<rect x="'+x0+'" y="'+y+'" width="'+(x1-x0)+'" height="'+lh+'" fill="url(#soilSpeck)"/>';
+      s+='<text x="'+(x0+10)+'" y="'+(y+23)+'" class="soil-label">'+names[i]+'</text>';
+    }
+    /* 草 */
+    for(var g=0;g<16;g++){var gx=x0+8+g*29;
+      s+='<path d="M '+gx+' '+(y0-4*lh)+' l -3 -9 M '+gx+' '+(y0-4*lh)+' l 3 -10" stroke="#4f9457" stroke-width="1.6" fill="none"/>';}
+    var depth=m.depth*4.5;
+    var cut=state.step>=2?Math.min(1,(state.step-1)/2):0;
+    var d=depth*cut,ww=22+d*0.9;
+    if(cut>0){
+      s+='<polygon points="'+(cx-ww)+','+(y0-4*lh)+' '+cx+','+(y0-4*lh+d)+' '+(cx+ww)+','+(y0-4*lh)+' '+(cx+ww)+','+(y0-4*lh-6)+' '+(cx-ww)+','+(y0-4*lh-6)+'" fill="#eef5ee" stroke="#9c8762" stroke-width="1.2"/>';
+      /* 沟底的小股径流 + 坡脚堆积的泥沙 */
+      s+='<path d="M '+(cx-8)+' '+(y0-4*lh+d-4)+' Q '+cx+' '+(y0-4*lh+d+9)+' '+(cx+8)+' '+(y0-4*lh+d-4)+' Z" fill="url(#river)" opacity=".95"/>';
+      s+='<ellipse cx="'+cx+'" cy="'+(y0+5)+'" rx="'+(ww*0.5)+'" ry="4" fill="#b1946a" opacity=".6"/>';
+    }
+    if(state.step>=2){
+      for(var k=0;k<11;k++){
+        var rx=cx-95+k*19,del=(k%5)*0.16;
+        s+='<line class="rain rain-drop" style="animation-delay:'+del+'s" x1="'+rx+'" y1="'+(y0-4*lh-34)+'" x2="'+(rx-6)+'" y2="'+(y0-4*lh-14)+'"/>';
+      }
+    }
+    /* 雨量计（放在岩层右侧、仪表左侧的空位） */
+    s+='<rect x="590" y="150" width="42" height="120" rx="5" fill="url(#glass)" stroke="#9fbec4" stroke-width="1.5"/>';
+    s+='<rect x="594" y="'+(266-Math.min(90,m.depth*4))+'" width="34" height="'+Math.min(90,m.depth*4)+'" fill="url(#river)" opacity=".85"/>';
+    for(var mm=0;mm<=4;mm++){var MY=266-mm*22;
+      s+='<line x1="590" y1="'+MY+'" x2="598" y2="'+MY+'" class="tick"/>'
+        +'<text x="634" y="'+(MY+3)+'" class="tick-label">'+(mm*5)+' mm</text>';}
+    s+='<text x="590" y="290" class="label">雨量计</text>';
+    s+='<line x1="'+x0+'" y1="'+y0+'" x2="'+x1+'" y2="'+y0+'" class="soil-line"/>';
+    s+='<text x="70" y="364" class="label">雨量 '+state.rain+' 级（≈'+state.rain*10+' mm/h）· '+state.years+' 年 · 侵蚀 '+fx(m.depth)+' mm</text>';
+    return s+flow();
+  }
+
+  /* ---- 实验四：玻璃生态瓶、水草、游鱼、气泡、溶氧仪 ---- */
+  function ecoScene(){
+    var m=ecoModel(state),jx=120,jy=110,jw=430,jh=220;
+    var s='<text x="70" y="86" class="label-strong">实验 04 · 生态瓶里的平衡</text>';
+    s+='<text x="70" y="104" class="label">玻璃瓶 + 砂石 + 水草 + 鱼 + 溶氧仪</text>';
+    /* 玻璃瓶 */
+    s+='<rect x="'+jx+'" y="'+jy+'" width="'+jw+'" height="'+jh+'" rx="22" class="glass"/>';
+    s+='<rect x="'+(jx+8)+'" y="'+(jy+48)+'" width="'+(jw-16)+'" height="'+(jh-58)+'" rx="12" class="water"/>';
+    s+='<path d="M '+(jx+8)+' '+(jy+56)+' Q '+(jx+jw/2)+' '+(jy+44)+' '+(jx+jw-8)+' '+(jy+56)+'" stroke="#ffffff" stroke-width="2" fill="none" opacity=".7"/>';
+    s+='<rect x="'+(jx+8)+'" y="'+(jy+jh-26)+'" width="'+(jw-16)+'" height="18" rx="6" class="gravel"/>';
+    s+='<rect x="'+(jx+20)+'" y="'+(jy+20)+'" width="9" height="'+(jh-30)+'" rx="4" class="jar-shine"/>';
+    s+='<rect x="'+(jx+jw-32)+'" y="'+(jy+30)+'" width="5" height="'+(jh-50)+'" rx="3" class="jar-shine" opacity=".22"/>';
+    s+='<rect x="'+(jx+jw/2-46)+'" y="'+(jy-9)+'" width="92" height="12" rx="4" fill="url(#metal)" stroke="#a7b5ac" stroke-width="1"/>';
+    /* 水草 */
+    for(var i=0;i<state.plants;i++){
+      var px=jx+42+i*(jw-96)/Math.max(1,state.plants-1||1);
+      if(state.plants===1)px=jx+jw/2;
+      var ph=48+(i%3)*14;
+      s+='<g class="sway" style="animation-delay:'+(i*0.4)+'s">'
+        +'<path class="plant" d="M '+px+' '+(jy+jh-26)+' Q '+(px-10)+' '+(jy+jh-26-ph/2)+' '+(px+2)+' '+(jy+jh-26-ph)+'"/>'
+        +'<ellipse class="leaf" cx="'+(px-7)+'" cy="'+(jy+jh-26-ph*0.6)+'" rx="7" ry="3.4" transform="rotate(-35 '+(px-7)+' '+(jy+jh-26-ph*0.6)+')"/>'
+        +'<ellipse class="leaf" cx="'+(px+8)+'" cy="'+(jy+jh-26-ph*0.78)+'" rx="7" ry="3.4" transform="rotate(32 '+(px+8)+' '+(jy+jh-26-ph*0.78)+')"/>'
+        +'</g>';
+    }
+    /* 小鱼（会游动） */
+    for(var f=0;f<state.fish;f++){
+      var fx2=jx+62+f*44,fy=jy+92+(f%3)*34;
+      s+='<g class="swim" style="animation-delay:'+(f*0.8)+'s">'
+        +'<ellipse cx="'+fx2+'" cy="'+fy+'" rx="12" ry="6.5" class="fish-s"/>'
+        +'<polygon points="'+(fx2-12)+','+fy+' '+(fx2-21)+','+(fy-6)+' '+(fx2-21)+','+(fy+6)+'" class="fish-s"/>'
+        +'<path d="M '+(fx2+2)+' '+(fy-6)+' l 5 -5 l 3 5" class="fish-s"/>'
+        +'<circle cx="'+(fx2+7)+'" cy="'+(fy-2)+'" r="1.5" class="fish-eye"/></g>';
+    }
+    /* 大鱼 */
+    for(var g=0;g<state.big;g++){
+      var gx=jx+180+g*60,gy=jy+196-(g%2)*22;
+      s+='<g class="swim-slow" style="animation-delay:'+(g*1.2)+'s">'
+        +'<ellipse cx="'+gx+'" cy="'+gy+'" rx="20" ry="10" class="fish-b"/>'
+        +'<polygon points="'+(gx-20)+','+gy+' '+(gx-34)+','+(gy-10)+' '+(gx-34)+','+(gy+10)+'" class="fish-b"/>'
+        +'<path d="M '+(gx+2)+' '+(gy-10)+' l 8 -8 l 4 8" class="fish-b"/>'
+        +'<circle cx="'+(gx+11)+'" cy="'+(gy-3)+'" r="2" class="fish-eye"/></g>';
+    }
+    /* 气泡 */
+    for(var b=0;b<Math.min(8,state.plants+2);b++){
+      var bx2=jx+50+b*48,del=(b%6)*0.4;
+      s+='<circle class="bubble bub" style="animation-delay:'+del+'s" cx="'+bx2+'" cy="'+(jy+jh-40)+'" r="3"/>';
+    }
+    s+='<text x="'+(jx+14)+'" y="'+(jy+32)+'" class="label">水草 '+state.plants+' 株 · 小鱼 '+state.fish+' 条 · 大鱼 '+state.big+' 条</text>';
+    /* 溶氧仪（放在玻璃瓶右侧、仪表左侧） */
+    s+='<rect x="590" y="150" width="42" height="116" rx="6" fill="url(#metal)" stroke="#9aa6a0" stroke-width="1.2"/>';
+    s+='<rect x="596" y="162" width="30" height="34" rx="3" class="lcd"/>';
+    s+='<text x="611" y="184" text-anchor="middle" class="lcd-text">'+fmt(m.oxy)+'</text>';
+    s+='<text x="611" y="210" text-anchor="middle" class="hud-key">mg/L</text>';
+    s+='<circle cx="611" cy="234" r="8" fill="'+(m.oxy<0?'#bd4a3c':'#2f7d55')+'" opacity=".85"/>';
+    s+='<text x="590" y="282" class="label">溶氧仪</text>';
+    s+='<text x="70" y="364" class="label">溶氧 '+fmt(m.oxy)+' mg/L · 食物余量 '+fmt(m.food)+' 份/天 · 稳定度 '+fmt(m.stable)+'%</text>';
+    return s+flow();
+  }
+
+  /* ---- 真实仪器读数面板 ---- */
+  function hud(){
+    var m=current(),rows=[],title='';
+    if(state.unit==='light'){
+      title='光路测量 · 卷尺';rows=[['光源→木块 d₁',fmt(state.d1)+' cm'],['木块→白屏 d₂',fmt(state.d2)+' cm'],
+        ['木块高',fmt(state.ho)+' cm'],['影子高',fx(m.shadow)+' cm']];
+    }else if(state.unit==='time'){
+      title='单摆测量 · 秒表';rows=[['摆长 L',fx(state.L)+' m'],['重力加速度 g','9.8 m/s²'],
+        ['周期 T',fx(m.T)+' s'],['1 分钟摆动',fmt(m.perMin)+' 次']];
+    }else if(state.unit==='earth'){
+      title='侵蚀测量 · 雨量计';rows=[['雨量',state.rain+' 级 / '+state.rain*10+' mm/h'],['时间',state.years+' 年'],
+        ['侵蚀深度',fx(m.depth)+' mm'],['带走泥沙',fx(m.sediment)+' g']];
+    }else{
+      title='生态瓶 · 溶氧仪';rows=[['溶氧余量',fmt(m.oxy)+' mg/L'],['食物余量',fmt(m.food)+' 份/天'],
+        ['水草/小鱼/大鱼',state.plants+' / '+state.fish+' / '+state.big],['稳定度',fmt(m.stable)+' %']];
+    }
+    var s='<rect x="686" y="56" width="236" height="310" rx="10" class="hud-box"/>';
+    s+='<circle cx="698" cy="68" r="3" fill="#c2cfc4"/><circle cx="910" cy="68" r="3" fill="#c2cfc4"/>';
+    s+='<circle cx="698" cy="354" r="3" fill="#c2cfc4"/><circle cx="910" cy="354" r="3" fill="#c2cfc4"/>';
+    s+='<text x="704" y="84" class="hud-key">'+title+'</text>';
+    s+='<line x1="704" y1="94" x2="904" y2="94" class="hud-rule"/>';
+    rows.forEach(function(r,i){var y=118+i*40;
+      s+='<text x="704" y="'+y+'" class="hud-key">'+r[0]+'</text>';
+      s+='<text x="704" y="'+(y+22)+'" class="hud-val">'+r[1]+'</text>';
+      s+='<line x1="704" y1="'+(y+30)+'" x2="904" y2="'+(y+30)+'" class="hud-rule"/>';});
+    var v=state.unit==='eco'?m.stable/100:state.unit==='earth'?m.depth/20:
+          state.unit==='time'?state.L/1.2:Math.min(1,m.shadow/140);
+    s+='<text x="704" y="304" class="hud-key">状态</text>';
+    s+='<rect x="704" y="312" width="196" height="10" rx="5" class="bar-bg"/>';
+    s+='<rect x="704" y="312" width="'+(196*Math.max(0,Math.min(1,v))).toFixed(1)+'" height="10" rx="5" class="bar-fg"/>';
+{{HUD_LINE}}
+    return s;
+  }
+
+  var elBoard=document.getElementById('board'),elScene=document.getElementById('scene'),
+      elHud=document.getElementById('hud'),elReadout=document.getElementById('readout');
+  elBoard.innerHTML=board();
+
+  var TEXT={
+    light:{lead:'光 · 影子为什么会长会短',
+      why:'光沿直线传播。木块挡住光，白屏上就留下和轮廓对应的影子。木块离手电筒越近、白屏越远，影子越大。'},
+    time:{lead:'计量时间 · 摆的等时性',
+      why:'同一个摆，每个来回用的时间几乎一样；摆长变长，周期变长，1 分钟摆动次数变少。摆钟就是这样计时的。'},
+    earth:{lead:'地球表面的变化 · 流水侵蚀',
+      why:'岩层一层层沉积，地壳抬升后，雨水与河流不断冲刷，切出沟谷、带走泥沙，地表就慢慢变了样。'},
+    eco:{lead:'生物与环境 · 生态平衡',
+      why:'水草制造氧气和食物，小鱼、大鱼消耗它们。数量配得合适，溶氧才够、生态瓶才稳定；任何一边过多都会打破平衡。'}
+  };
+  function render(){
+    var m=current(),t=TEXT[state.unit];
+    elScene.innerHTML=state.unit==='light'?lightScene():state.unit==='time'?timeScene():state.unit==='earth'?earthScene():ecoScene();
+    elHud.innerHTML=hud();
+    elReadout.textContent=state.unit==='light'?'影子 '+fx(m.shadow)+' cm':
+      state.unit==='time'?'T = '+fx(m.T)+' s':
+      state.unit==='earth'?'侵蚀 '+fx(m.depth)+' mm':'溶氧 '+fmt(m.oxy)+' mg/L';
+    document.getElementById('fLead').textContent=t.lead;
+    document.getElementById('fEq').textContent=m.eq;
+    document.getElementById('fWhy').textContent=t.why;
+    document.getElementById('fReal').textContent=REAL[state.unit];
+  }
+
+  /* ---- 控件 ---- */
+  function defs(){
+    if(state.unit==='light')return [['d1','光源→木块 d₁ (cm)',60,160,20],['d2','木块→白屏 d₂ (cm)',20,80,20],['ho','木块高 (cm)',40,60,10]];
+    if(state.unit==='time')return [['L','摆长 L (m)',0.2,1.2,0.1]];
+    if(state.unit==='earth')return [['rain','雨量 (级)',1,5,1],['years','时间 (年)',1,5,1]];
+    return [['plants','水草 (株)',1,8,1],['fish','小鱼 (条)',0,8,1],['big','大鱼 (条)',0,4,1]];
+  }
+  function buildSliders(){
+    document.getElementById('sliders').innerHTML=defs().map(function(d){
+      return '<div class="slider"><label for="sl-'+d[0]+'">'+d[1]+'</label>'
+        +'<input id="sl-'+d[0]+'" type="range" data-k="'+d[0]+'" min="'+d[2]+'" max="'+d[3]+'" step="'+d[4]+'" value="'+state[d[0]]+'">'
+        +'<output data-o="'+d[0]+'">'+fmt(state[d[0]])+'</output></div>';
+    }).join('');
+    document.querySelectorAll('#sliders input').forEach(function(inp){
+      inp.addEventListener('input',function(){
+        state[inp.dataset.k]=Number(inp.value);
+        document.querySelector('[data-o="'+inp.dataset.k+'"]').textContent=fmt(state[inp.dataset.k]);
+        render();
+      });
+    });
+  }
+{{SWITCHER}}
+  function buildSteps(){
+    var u=UNITS.filter(function(x){return x.id===state.unit;})[0];
+    document.getElementById('steps').innerHTML=u.steps.map(function(s,i){
+      return '<button data-s="'+i+'" class="'+(state.step===i?'on':'ghost')+'">'+(i+1)+' '+s+'</button>';
+    }).join('')+'<button id="autoPlay" class="ghost">▶ 自动演示</button>';
+    document.querySelectorAll('#steps button[data-s]').forEach(function(btn){
+      btn.addEventListener('click',function(){setStep(Number(btn.dataset.s));});
+    });
+    document.getElementById('autoPlay').addEventListener('click',function(){
+      setStep(0);var i=0;var id=setInterval(function(){i++;if(i>3){clearInterval(id);return;}setStep(i);},1000);
+    });
+    var tips=['先认清器材和要测量的量。','让过程开始，注意什么在变化。',
+      '观察中间发生了什么。','读一读仪表，想想它们为什么这样变。'];
+    document.getElementById('stepTip').textContent=tips[state.step];
+  }
+  function setStep(n){state.step=n;buildSteps();render();}
+
+  /* ---- 小测验：答案由同一套模型算出 ---- */
+  function ri(a,b){return a+Math.floor(Math.random()*(b-a+1));}
+  function newQuiz(){
+    state.quizGen=(state.quizGen||0)+1;var gen=state.quizGen;
+    var u=state.unit,q='',right,v;
+    if(u==='light'){
+      var p={d1:ri(3,8)*20,d2:ri(1,4)*20,ho:ri(2,3)*20};v=lightModel(p).shadow;right=Math.round(v*100)/100;
+      q='手电筒到木块 '+p.d1+' cm，木块到白屏 '+p.d2+' cm，木块高 '+p.ho+' cm，影子约多高（cm）？';
+    }else if(u==='time'){
+      var L=ri(2,12)/10;v=timeModel({L:L}).perMin;right=Math.round(v);
+      q='摆长约 '+fx(L)+' m 时，1 分钟大约摆动多少次？（T = 2π√(L/9.8)）';
+    }else if(u==='earth'){
+      var r=ri(1,5),y=ri(1,5);v=earthModel({rain:r,years:y}).depth;right=Math.round(v*10)/10;
+      q='雨量 '+r+' 级、经过 '+y+' 年，侵蚀深度大约多少 mm？（0.8 mm/年 × 雨量 × 年数）';
+    }else{
+      var P=ri(2,7),F=ri(1,6),B=ri(0,3);v=ecoModel({plants:P,fish:F,big:B}).oxy;right=Math.round(v*10)/10;
+      q='生态瓶里有水草 '+P+' 株、小鱼 '+F+' 条、大鱼 '+B+' 条，溶氧余量是多少 mg/L？';
+    }
+    var span=Math.max(1,Math.round(Math.abs(right)*0.3));
+    var cands=[right+span,right-span,right+2*span,right-2*span,right+3*span,right-3*span];
+    var opts=[right];
+    for(var ci=0;ci<cands.length&&opts.length<4;ci++){
+      var c=cands[ci];
+      if(opts.every(function(o){return Math.abs(o-c)>0.01;}))opts.push(c);
+    }
+    opts.sort(function(){return Math.random()-0.5;});
+    state.quiz={right:right,answered:false};
+    document.getElementById('qText').textContent=q;
+    document.getElementById('qOpts').innerHTML=opts.map(function(o){
+      return '<button data-v="'+o+'">'+fmt(o)+'</button>';}).join('');
+    document.getElementById('qFb').textContent='';document.getElementById('qFb').className='feedback';
+    document.querySelectorAll('#qOpts button').forEach(function(btn){
+      btn.addEventListener('click',function(){
+        if(state.quiz.answered)return;state.quiz.answered=true;state.asked++;
+        var ok=Math.abs(Number(btn.dataset.v)-state.quiz.right)<0.051;
+        if(ok)state.score++;
+        var fb=document.getElementById('qFb');
+        fb.className='feedback '+(ok?'ok':'bad');
+        fb.textContent=ok?'答对了！按公式再算一遍，看看是不是一样。':'再算算：正确答案是 '+fmt(state.quiz.right)+'，注意单位与公式。';
+        document.getElementById('score').textContent='答对 '+state.score+' / '+state.asked;
+        document.querySelectorAll('#qOpts button').forEach(function(b){
+          if(Math.abs(Number(b.dataset.v)-state.quiz.right)<0.051)b.classList.add('right');
+        });
+        if(!ok)btn.classList.add('wrong');
+        setTimeout(function(){if(gen===state.quizGen)newQuiz();},1900);
+      });
+    });
+  }
+
+  function tick(ts){
+    if(!last)last=ts;
+    var dt=(ts-last)/1000;last=ts;
+    if(dt>0&&dt<0.5)clock+=dt;
+    if(state.unit==='time')render();
+    requestAnimationFrame(tick);
+  }
+
+  buildUnits();buildSliders();buildSteps();newQuiz();render();requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
