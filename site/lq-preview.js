@@ -240,7 +240,13 @@
     actions.append(hide, full);
     bar.append(state, actions);
 
-    box.append(bar, frame);
+    box.classList.add('lq-preview');
+    var loading = document.createElement('div');
+    loading.className = 'lq-preview-loading';
+    loading.innerHTML = '<span class="lq-spinner" aria-hidden="true"></span><span>\u6b63\u5728\u52a0\u8f7d\u8bfe\u4ef6\u2026</span><small>\u8f83\u5927\u7684\u8bfe\u4ef6\u9996\u6b21\u6253\u5f00\u9700\u8981\u5341\u51e0\u79d2\uff0c\u8bf7\u7a0d\u5019</small>';
+    box.append(bar, loading, frame);
+    loading.style.top = bar.offsetHeight + 'px';
+    frame.style.opacity = '0';
     lessonUrl(id).then(function (url) {
       if (frame.isConnected) frame.src = url;
     });
@@ -252,6 +258,8 @@
     if (toggle) toggle.textContent = '\u6536\u8d77\u9884\u89c8';
 
     frame.addEventListener('load', function () {
+      loading.remove();
+      frame.style.opacity = '';
       fitFrame(frame);
       reportState(frame, state);
       /*

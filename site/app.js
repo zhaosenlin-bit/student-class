@@ -10,6 +10,14 @@ import {attachCoursewareDelivery,detachCoursewareDelivery} from './courseware-lo
 import {mountSaveHost} from './lq-save-host.js?v=lq-20261113';
 import './course-operation-guides.js?v=20261002';
 prepareSiteEntry({location,history});
+/* 课件加载层：旋转动画 + 说明文字，加载完成后由 onReady 收起。 */
+function setLessonLoading(text){
+ const layer=document.getElementById('lesson-loading');
+ if(!layer)return;
+ layer.classList.remove('error-state');
+ layer.innerHTML='<span class="lq-spinner" aria-hidden="true"></span><span class="lq-loading-text"></span><small>较大的课件首次打开需要十几秒，请稍候</small>';
+ layer.querySelector('.lq-loading-text').textContent=text;
+}
 // Wait for the catalogue mode before starting the optional home animation.
 showHome(false);
 const $=s=>document.querySelector(s);
@@ -120,12 +128,12 @@ async function openLesson(id,serial,takeover=false){
  try{launch=await api(`/api/launch/${encodeURIComponent(id)}`,{tabId,...(takeover?{takeover:true}:{})});}catch(error){if(serial!==routeSerial)return;if(error.code==='CLASSROOM_IN_USE'){introPage(id);classroomOccupied(id);return;}if(error.code==='PHONE_VERIFICATION_REQUIRED'){introPage(id);await phone.open('safety',{target:{id,takeover}});return;}if(error.code==='PHONE_BINDING_REQUIRED'){introPage(id);await phone.open('bind');return;}if(error.status===404){$('#main').innerHTML='<div class="empty"><h2>这份课件不在本地课件库里</h2><a class="button" href="#catalog">返回课件库</a></div>';return;}throw error;}
  if(serial!==routeSerial){if(launch.lease)fetch('/api/classroom/release',{method:'POST',headers:{'Content-Type':'application/json','X-Requested-With':'studio'},body:JSON.stringify({tabId,leaseToken:launch.lease.token}),keepalive:true}).catch(()=>{});return;}
  lease=launch.lease||null;leaseExpired=false;if(lease){armLeaseDeadline();heartbeatTimer=setInterval(renewLease,Math.max(15,Number(lease.heartbeatSeconds)||45)*1000);}
- currentLesson=id;document.title=`${p.title} · 乐启享`;$('#classroom').hidden=false;lockClassroomScroll();document.body.classList.add('classroom-active');const back=courseNavigation.target(id,true);$('#player-back').href=back.href;$('#player-back').textContent='← '+back.label;$('#player-back').dataset.action='course-return';$('#lesson-loading').hidden=false;$('#lesson-loading').classList.remove('error-state');$('#lesson-loading').textContent='正在打开课件…';
+ currentLesson=id;document.title=`${p.title} · 乐启享`;$('#classroom').hidden=false;lockClassroomScroll();document.body.classList.add('classroom-active');const back=courseNavigation.target(id,true);$('#player-back').href=back.href;$('#player-back').textContent='← '+back.label;$('#player-back').dataset.action='course-return';$('#lesson-loading').hidden=false;setLessonLoading('正在打开课件…');
  const frame=document.createElement('iframe');frame.title=`${p.title}在线课件`;frame.setAttribute('sandbox','allow-scripts allow-forms allow-pointer-lock allow-downloads allow-popups allow-popups-to-escape-sandbox'+(launch.allowSameOrigin===true?' allow-same-origin':''));frame.setAttribute('allow','autoplay; fullscreen; camera *; microphone');frame.allowFullscreen=true;
  const plain=info.downloadMode===true||/^(lq-|lab-explore-|lab-physics-|lab-process-|lab-reaction-|lab-virtual-|lab-|motor|lightlab|science-|game-block-)/.test(id);attachCoursewareDelivery({frame,courseId:id,seriesId:p.splitFrom||id,launch,plain,stillActive:()=>currentLesson===id&&serial===routeSerial&&!leaseExpired,
   requestLaunch:()=>api(`/api/launch/${encodeURIComponent(id)}`,{tabId}),
   onLaunch:next=>{lease=next.lease||null;if(lease)armLeaseDeadline();},
-  onStage:stage=>{$('#lesson-loading').textContent=stage==='reconnecting'?'正在重新连接课件…':'正在打开课件…';},
+  onStage:stage=>{const t=document.querySelector('#lesson-loading .lq-loading-text');if(t)t.textContent=stage==='reconnecting'?'正在重新连接课件…':'正在打开课件…';},
   onReady:()=>{$('#lesson-loading').hidden=true;},onError:showLessonError});
  $('#lesson-frame').append(frame);
  if(plain)mountSaveHost(frame,id);
