@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>原电池 · 化学能怎么变成电</title>
+<style>
+  :root{--paper:#f4f6f5;--card:#fff;--ink:#19201e;--ink2:#46504c;--muted:#77817d;--line:#dfe5e2;--accent:#1f7a62;--copper:#b5653a}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.7 "PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 20px 60px}
+  header{margin-bottom:18px}
+  h1{font-size:24px;margin:0 0 2px;font-weight:650}
+  .sub{color:var(--muted);font-size:14px}
+  .layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,.85fr);gap:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px}
+  .stage{padding:10px}
+  canvas{display:block;width:100%;height:auto;border-radius:6px;background:#fbfcfc}
+  .controls{display:flex;flex-direction:column;gap:14px}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:7px 12px;font:inherit;font-size:13.5px;cursor:pointer;color:var(--ink)}
+  button:hover{border-color:#c3cec9}
+  button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .readout{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .stat{background:#f7faf8;border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+  .stat b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+  .stat span{font-size:12px;color:var(--muted)}
+  .eq{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13.5px;background:#f7faf8;border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin-top:8px}
+  .eq b{color:var(--accent);font-family:inherit}
+  .note{border-left:3px solid var(--accent);background:#fff;padding:12px 14px;border-radius:0 8px 8px 0;color:var(--ink2);font-size:14px;margin-top:14px}
+  @media(max-width:860px){.layout{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>原电池：化学能怎么变成电</h1>
+    <p class="sub">锌片失去电子，铜离子得到电子——电子走导线，离子走溶液。</p>
+  </header>
+  <div class="layout">
+    <div>
+      <div class="card stage"><canvas id="cell" width="860" height="560"></canvas></div>
+      <div class="note"><b>电流从哪里来？</b> 负极的金属更容易失去电子，电子经导线流向正极；溶液里的离子靠盐桥保持电荷平衡。电子走外电路，离子走内电路，两者一起构成闭合回路。</div>
+    </div>
+    <div class="controls">
+      <div class="card">
+        <div class="row">
+          <button data-pair="zn-cu" class="on">锌–铜</button>
+          <button data-pair="fe-cu">铁–铜</button>
+          <button data-pair="zn-ag">锌–银</button>
+          <button data-pair="mg-cu">镁–铜</button>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <button id="switchBtn" class="on">开关：闭合</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="readout">
+          <div class="stat"><span>电池电压</span><b id="volt">1.10 V</b></div>
+          <div class="stat"><span>电子流向</span><b id="eflow" style="font-size:15px">锌 → 铜</b></div>
+          <div class="stat"><span>负极（氧化）</span><b id="anode">Zn</b></div>
+          <div class="stat"><span>正极（还原）</span><b id="cathode">Cu</b></div>
+        </div>
+        <div class="eq"><b>负极：</b><span id="eqA">Zn − 2e⁻ → Zn²⁺</span></div>
+        <div class="eq"><b>正极：</b><span id="eqC">Cu²⁺ + 2e⁻ → Cu</span></div>
+        <p class="sub" style="margin:10px 0 0">能量转化：化学能 → 电能。电压越高，灯泡越亮。</p>
+      </div>
+      <div class="card">
+        <div class="note" style="margin:0"><b>为什么用盐桥？</b> 负极不断产生阳离子、正极不断消耗阳离子。盐桥里的阴离子移向负极区、阳离子移向正极区，刚好补上电荷差，电路才能持续工作。</div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  const cv=document.getElementById('cell'),ctx=cv.getContext('2d');
+  const W=cv.width,H=cv.height,$=id=>document.getElementById(id);
+  let pair='zn-cu', closed=true, t=0, last=0;
+  const PAIRS={
+    'zn-cu':{a:'Zn',c:'Cu',v:1.10,aName:'锌',cName:'铜',symbol:'Zn',csymbol:'Cu'},
+    'fe-cu':{a:'Fe',c:'Cu',v:0.78,aName:'铁',cName:'铜',symbol:'Fe',csymbol:'Cu'},
+    'zn-ag':{a:'Zn',c:'Ag',v:1.56,aName:'锌',cName:'银',symbol:'Zn',csymbol:'Ag'},
+    'mg-cu':{a:'Mg',c:'Cu',v:2.71,aName:'镁',cName:'铜',symbol:'Mg',csymbol:'Cu'}
+  };
+  const EQ={
+    'zn-cu':['Zn − 2e⁻ → Zn²⁺','Cu²⁺ + 2e⁻ → Cu'],
+    'fe-cu':['Fe − 2e⁻ → Fe²⁺','Cu²⁺ + 2e⁻ → Cu'],
+    'zn-ag':['Zn − 2e⁻ → Zn²⁺','2Ag⁺ + 2e⁻ → 2Ag'],
+    'mg-cu':['Mg − 2e⁻ → Mg²⁺','Cu²⁺ + 2e⁻ → Cu']
+  };
+  document.querySelectorAll('[data-pair]').forEach(b=>b.onclick=()=>{
+    document.querySelectorAll('[data-pair]').forEach(x=>x.classList.remove('on'));b.classList.add('on');pair=b.dataset.pair;sync();
+  });
+  $('switchBtn').onclick=()=>{closed=!closed;$('switchBtn').textContent='开关：'+(closed?'闭合':'断开');$('switchBtn').classList.toggle('on',closed);};
+  function sync(){
+    const p=PAIRS[pair],e=EQ[pair];
+    $('volt').textContent=p.v.toFixed(2)+' V';
+    $('eflow').textContent=p.symbol+' → '+p.csymbol;
+    $('anode').textContent=p.symbol+'（'+p.aName+'）';
+    $('cathode').textContent=p.csymbol+'（'+p.cName+'）';
+    $('eqA').textContent=e[0];$('eqC').textContent=e[1];
+  }
+  function roundRect(x,y,w,h,r,fill,stroke){
+    ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();
+    if(fill)ctx.fill();if(stroke)ctx.stroke();
+  }
+  function draw(){
+    const p=PAIRS[pair];
+    ctx.clearRect(0,0,W,H);ctx.fillStyle='#fbfcfc';ctx.fillRect(0,0,W,H);
+    // beaker
+    ctx.fillStyle='rgba(120,180,190,.16)';roundRect(170,240,520,260,12,true,false);
+    // solution
+    const g=ctx.createLinearGradient(0,280,0,500);g.addColorStop(0,'rgba(86,160,180,.18)');g.addColorStop(1,'rgba(34,108,150,.32)');
+    ctx.fillStyle=g;ctx.fillRect(176,280,508,214);
+    ctx.strokeStyle='#8fa6ad';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(170,240);ctx.lineTo(170,500);ctx.quadraticCurveTo(170,506,176,506);ctx.lineTo(684,506);ctx.quadraticCurveTo(690,506,690,500);ctx.lineTo(690,240);ctx.stroke();
+    // electrodes
+    const anodeX=280, cathodeX=580;
+    ctx.fillStyle=pair==='zn-cu'||pair==='zn-ag'?'#9aa4aa':pair==='fe-cu'?'#7c858c':'#aab0b5';
+    roundRect(anodeX-16,150,32,320,5,true,true);
+    ctx.fillStyle=pair==='zn-ag'?'#c9ced2':'#b5653a';roundRect(cathodeX-16,150,32,320,5,true,true);
+    // labels
+    ctx.fillStyle='#4f5a56';ctx.font='600 15px sans-serif';ctx.textAlign='center';
+    ctx.fillText('负极 '+p.symbol+'（'+p.aName+'）',anodeX,540);
+    ctx.fillText('正极 '+p.csymbol+'（'+p.cName+'）',cathodeX,540);
+    ctx.fillStyle='#7b8580';ctx.font='12px sans-serif';ctx.fillText('电解质溶液',430,300);
+    // wire
+    ctx.strokeStyle='#5f6b66';ctx.lineWidth=6;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(anodeX,150);ctx.lineTo(anodeX,80);ctx.lineTo(360,80);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(500,80);ctx.lineTo(cathodeX,80);ctx.lineTo(cathodeX,150);ctx.stroke();
+    // switch
+    ctx.save();ctx.strokeStyle=closed?'#1f7a62':'#a94438';ctx.lineWidth=6;
+    ctx.beginPath();ctx.moveTo(360,80);ctx.lineTo(closed?500:480,closed?80:56);ctx.stroke();ctx.restore();
+    ctx.fillStyle=closed?'#1f7a62':'#a94438';ctx.font='12px sans-serif';ctx.fillText(closed?'闭合':'断开',430,64);
+    // bulb / meter circle
+    const glow=closed?Math.min(1,p.v/2.8):0;
+    if(glow>0){const rg=ctx.createRadialGradient(430,80,4,430,80,38);rg.addColorStop(0,'rgba(255,214,102,'+(0.85*glow)+')');rg.addColorStop(1,'rgba(255,214,102,0)');ctx.fillStyle=rg;ctx.beginPath();ctx.arc(430,80,38,0,Math.PI*2);ctx.fill();}
+    ctx.fillStyle='#fff';ctx.strokeStyle='#5f6b66';ctx.lineWidth=3;ctx.beginPath();ctx.arc(430,80,26,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.fillStyle=glow>0?'#a56b00':'#7b8580';ctx.font='600 13px sans-serif';ctx.textAlign='center';ctx.fillText(closed?p.v.toFixed(2)+'V':'—',430,85);
+    // salt bridge
+    ctx.strokeStyle='#c9a05a';ctx.lineWidth=16;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(350,300);ctx.lineTo(350,240);ctx.quadraticCurveTo(430,190,510,240);ctx.lineTo(510,300);ctx.stroke();
+    ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(350,300);ctx.lineTo(350,240);ctx.quadraticCurveTo(430,190,510,240);ctx.lineTo(510,300);ctx.stroke();
+    ctx.fillStyle='#7b6a4a';ctx.font='12px sans-serif';ctx.fillText('盐桥',430,208);
+    // particles
+    if(closed){
+      // electrons along wire
+      for(let i=0;i<9;i++){
+        const f=(t*0.5+i/9)%1;
+        let x,y;
+        if(f<0.45){const q=f/0.45;x=anodeX+(360-anodeX)*q;y=80;} else if(f<0.55){x=360+(500-360)*((f-0.45)/0.10);y=80;} else {const q=(f-0.55)/0.45;x=500+(cathodeX-500)*q;y=80;}
+        ctx.fillStyle='#e6b84a';ctx.beginPath();ctx.arc(x,y,4.5,0,Math.PI*2);ctx.fill();
+        ctx.fillStyle='#8a6a1a';ctx.font='9px sans-serif';ctx.fillText('e⁻',x,y-9);
+      }
+      // zinc ions entering solution
+      for(let i=0;i<5;i++){const f=(t*0.35+i/5)%1;const x=anodeX+14+f*80;const y=340+f*60+Math.sin(f*6+i)*10;ctx.fillStyle='rgba(120,140,150,.8)';ctx.beginPath();ctx.arc(x,y,4,0,Math.PI*2);ctx.fill();}
+      // copper ions moving to electrode
+      for(let i=0;i<5;i++){const f=(t*0.35+i/5)%1;const x=cathodeX-14-f*80;const y=360-f*80+Math.sin(f*6+i)*10;ctx.fillStyle='rgba(181,101,58,.85)';ctx.beginPath();ctx.arc(x,y,4,0,Math.PI*2);ctx.fill();}
+      // salt bridge ions: Cl- to left, K+ to right
+      for(let i=0;i<4;i++){const f=(t*0.3+i/4)%1;const x=430-70*f;const y=240-f*20;ctx.fillStyle='#3b8a74';ctx.beginPath();ctx.arc(x,y,3.5,0,Math.PI*2);ctx.fill();}
+      for(let i=0;i<4;i++){const f=(t*0.3+i/4)%1;const x=430+70*f;const y=240-f*20;ctx.fillStyle='#c0392b';ctx.beginPath();ctx.arc(x,y,3.5,0,Math.PI*2);ctx.fill();}
+    }
+    // legend
+    ctx.textAlign='left';ctx.fillStyle='#6f7975';ctx.font='12px sans-serif';
+    ctx.fillText('● 电子 e⁻（导线）',24,30);ctx.fillStyle='#3b8a74';ctx.fillText('● 盐桥离子',24,50);
+  }
+  function tick(now){
+    if(!last)last=now;const dt=Math.min((now-last)/1000,.05);last=now;
+    if(closed)t+=dt;draw();requestAnimationFrame(tick);
+  }
+  sync();draw();requestAnimationFrame(tick);
+  window.__cell={get pair(){return pair},set pair(v){pair=v;sync();draw();}};
+})();
+</script>
+</body>
+</html>

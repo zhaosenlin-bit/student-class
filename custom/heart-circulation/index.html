@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>心脏与血液循环 · 体循环与肺循环</title>
+<style>
+  :root{--paper:#f6f4f1;--card:#fff;--ink:#1d1b19;--ink2:#4b4742;--muted:#7d7871;--line:#e4e1db;--red:#c0392b;--blue:#2b6ca3;--accent:#b23a48}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.7 "PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 20px 60px}
+  header{margin-bottom:18px}
+  h1{font-size:24px;margin:0 0 2px;font-weight:650}
+  .sub{color:var(--muted);font-size:14px}
+  .layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,.85fr);gap:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px}
+  .stage{padding:10px}
+  canvas{display:block;width:100%;height:auto;border-radius:6px;background:#fbfaf8}
+  .controls{display:flex;flex-direction:column;gap:14px}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:7px 12px;font:inherit;font-size:13.5px;cursor:pointer;color:var(--ink)}
+  button:hover{border-color:#c9c2b9}
+  button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  input[type=range]{width:100%;accent-color:var(--accent)}
+  .ctl label{display:flex;justify-content:space-between;font-size:13.5px;color:var(--ink2);margin-bottom:4px}
+  .readout{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .stat{background:#faf8f6;border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+  .stat b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+  .stat span{font-size:12px;color:var(--muted)}
+  .legend{display:flex;gap:14px;font-size:13px;color:var(--ink2);margin-top:10px}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:middle}
+  .note{border-left:3px solid var(--accent);background:#fff;padding:12px 14px;border-radius:0 8px 8px 0;color:var(--ink2);font-size:14px;margin-top:14px}
+  @media(max-width:860px){.layout{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>心脏与血液循环</h1>
+    <p class="sub">一次心跳，把血送进两条路：肺循环去换气，体循环去送氧</p>
+  </header>
+  <div class="layout">
+    <div>
+      <div class="card stage"><canvas id="heart" width="860" height="580"></canvas></div>
+      <div class="legend">
+        <span><i class="dot" style="background:#c0392b"></i>动脉血 · 含氧多</span>
+        <span><i class="dot" style="background:#2b6ca3"></i>静脉血 · 含氧少</span>
+        <span style="color:var(--muted)">（示意图，血管走向经过简化）</span>
+      </div>
+      <div class="note"><b>两条循环是串联的。</b> 右心室把静脉血压向肺（肺循环），在肺里排出二氧化碳、换上氧气；左心室把动脉血压向全身（体循环），把氧交给组织后再流回右心房。所以心脏左右两半必须同步搏动，但推动的方向完全不同。</div>
+    </div>
+    <div class="controls">
+      <div class="card">
+        <div class="row">
+          <button data-mode="rest" class="on">安静</button>
+          <button data-mode="walk">步行</button>
+          <button data-mode="run">跑步</button>
+          <button id="pause">暂停</button>
+        </div>
+        <div class="ctl" style="margin-top:14px">
+          <label><span>心率</span><b><span id="bpmVal">75</span> 次/分</b></label>
+          <input id="bpm" type="range" min="50" max="190" step="1" value="75">
+        </div>
+        <div class="ctl" style="margin-top:10px">
+          <label><span>每搏输出量</span><b><span id="svVal">70</span> mL</b></label>
+          <input id="sv" type="range" min="55" max="130" step="5" value="70">
+        </div>
+      </div>
+      <div class="card">
+        <div class="readout">
+          <div class="stat"><span>心率</span><b id="sBpm">75</b><small>次/分</small></div>
+          <div class="stat"><span>心输出量</span><b id="sCo">5.3</b><small>L/分</small></div>
+          <div class="stat"><span>每搏输出量</span><b id="sSv">70</b><small>mL</small></div>
+          <div class="stat"><span>一次循环约</span><b id="sCycle">0.8</b><small>秒/次</small></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="note" style="margin:0"><b>心输出量 = 心率 × 每搏输出量。</b> 跑步时心率加快、每搏输出量也会增加，两者一起让心输出量成倍上升——这就是为什么运动时心跳会又快又有力。</div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  const cv=document.getElementById('heart'),ctx=cv.getContext('2d');
+  const W=cv.width,H=cv.height,$=id=>document.getElementById(id);
+  let bpm=75, sv=70, running=true, phase=0, last=0;
+  const beats=[]; // particles
+  const paths=[
+    // 体循环：左心室 -> 全身 (红)
+    {color:'#c0392b', loop:'体循环', pts:[[300,400],[200,440],[180,520],[330,545],[480,520],[520,430]]},
+    // 全身 -> 右心房 (蓝)
+    {color:'#2b6ca3', loop:'体循环', pts:[[520,430],[500,300],[460,230],[390,235]]},
+    // 右心室 -> 肺 (蓝)
+    {color:'#2b6ca3', loop:'肺循环', pts:[[390,335],[480,330],[560,260],[560,130],[440,90]]},
+    // 肺 -> 左心房 (红)
+    {color:'#c0392b', loop:'肺循环', pts:[[380,90],[250,110],[200,180],[220,235],[280,240]]}
+  ];
+  // build particle list
+  paths.forEach((p,pi)=>{
+    for(let i=0;i<5;i++) beats.push({pi, t:i/5, speed:1});
+  });
+
+  $('bpm').oninput=e=>{bpm=+e.target.value;sync();};
+  $('sv').oninput=e=>{sv=+e.target.value;sync();};
+  $('pause').onclick=()=>{running=!running;$('pause').textContent=running?'暂停':'继续';};
+  document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{
+    document.querySelectorAll('[data-mode]').forEach(x=>x.classList.remove('on'));b.classList.add('on');
+    const m=b.dataset.mode;
+    if(m==='rest'){bpm=75;sv=70;} if(m==='walk'){bpm=110;sv=90;} if(m==='run'){bpm=155;sv=120;}
+    $('bpm').value=bpm;$('sv').value=sv;sync();
+  });
+  function sync(){
+    $('bpmVal').textContent=bpm;$('svVal').textContent=sv;
+    $('sBpm').textContent=bpm;$('sSv').textContent=sv;
+    $('sCo').textContent=(bpm*sv/1000).toFixed(1);
+    $('sCycle').textContent=(60/bpm).toFixed(2);
+  }
+  function ptOnPath(pts,t){
+    const segs=[];let total=0;
+    for(let i=0;i<pts.length-1;i++){const d=Math.hypot(pts[i+1][0]-pts[i][0],pts[i+1][1]-pts[i][1]);segs.push(d);total+=d;}
+    let want=t*total;
+    for(let i=0;i<segs.length;i++){ if(want<=segs[i]){const f=want/segs[i];return [pts[i][0]+(pts[i+1][0]-pts[i][0])*f, pts[i][1]+(pts[i+1][1]-pts[i][1])*f];} want-=segs[i]; }
+    return pts[pts.length-1];
+  }
+  function drawVessel(pts,color,width){
+    ctx.strokeStyle=color;ctx.globalAlpha=.18;ctx.lineWidth=width;ctx.lineCap='round';ctx.lineJoin='round';
+    ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i][0],pts[i][1]);ctx.stroke();ctx.globalAlpha=1;
+  }
+  function drawHeart(beat){
+    // chambers
+    const sc=1+beat*.045;
+    const c=(x,y,w,h,fill,label)=>{
+      ctx.save();ctx.translate(x+w/2,y+h/2);ctx.scale(sc,sc);ctx.translate(-(x+w/2),-(y+h/2));
+      ctx.fillStyle=fill;ctx.strokeStyle='rgba(0,0,0,.15)';ctx.lineWidth=2;
+      roundRect(x,y,w,h,10,true,true);
+      ctx.fillStyle='rgba(40,20,20,.75)';ctx.font='12px sans-serif';ctx.textAlign='center';
+      ctx.fillText(label,x+w/2,y+h/2+4);ctx.restore();
+    };
+    // 左心（画面右侧，红） 右心（画面左侧，蓝）
+    c(330,250,80,60,'#e8b4ae','LA 左心房');
+    c(250,250,80,60,'#a9c4de','RA 右心房');
+    c(330,330,80,90,'#d98a82','LV 左心室');
+    c(250,330,80,90,'#7fa7cc','RV 右心室');
+    // heart outline
+    ctx.strokeStyle='#8b4b45';ctx.lineWidth=2;ctx.globalAlpha=.4;
+    ctx.beginPath();ctx.moveTo(240,235);ctx.quadraticCurveTo(330,190,420,235);ctx.quadraticCurveTo(460,330,330,455);ctx.quadraticCurveTo(200,330,240,235);ctx.stroke();
+    ctx.globalAlpha=1;
+  }
+  function drawLungs(){
+    ctx.fillStyle='#e9c8c0';ctx.strokeStyle='#c99a8f';ctx.lineWidth=2;
+    ctx.beginPath();ctx.ellipse(280,95,74,62,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.beginPath();ctx.ellipse(380,95,74,62,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.fillStyle='#7c5a52';ctx.font='13px sans-serif';ctx.textAlign='center';ctx.fillText('肺（气体交换）',330,100);
+    // O2/CO2 note
+    ctx.fillStyle='#7d7871';ctx.font='12px sans-serif';ctx.fillText('吸入 O₂ · 排出 CO₂',330,160);
+  }
+  function drawBody(){
+    ctx.fillStyle='#efe9df';ctx.strokeStyle='#d3c9b7';ctx.lineWidth=2;
+    roundRect(230,490,200,52,14,true,true);
+    ctx.fillStyle='#7d7871';ctx.font='13px sans-serif';ctx.textAlign='center';ctx.fillText('全身组织（消耗 O₂）',330,522);
+  }
+  function roundRect(x,y,w,h,r,fill,stroke){
+    ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();
+    if(fill)ctx.fill();if(stroke)ctx.stroke();
+  }
+  function draw(){
+    ctx.clearRect(0,0,W,H);ctx.fillStyle='#fbfaf8';ctx.fillRect(0,0,W,H);
+    // labels
+    ctx.fillStyle='#7d7871';ctx.font='13px sans-serif';ctx.textAlign='left';
+    ctx.fillText('肺循环', 600, 110); ctx.fillText('体循环', 600, 520);
+    drawLungs();drawBody();
+    paths.forEach(p=>drawVessel(p.pts,p.color,40));
+    const beat=(Math.sin(phase*Math.PI*2)+1)/2;
+    drawHeart(beat);
+    // particles
+    beats.forEach(b=>{
+      const p=paths[b.pi];const q=ptOnPath(p.pts,(b.t%1));
+      ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(q[0],q[1],5.5,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='rgba(255,255,255,.65)';ctx.beginPath();ctx.arc(q[0]-1.5,q[1]-1.5,1.6,0,Math.PI*2);ctx.fill();
+    });
+    // arrows/labels
+    ctx.fillStyle='#6f6a63';ctx.font='12px sans-serif';ctx.textAlign='center';
+    ctx.fillText('右心室 → 肺', 540, 210);ctx.fillText('肺 → 左心房', 190, 150);
+    ctx.fillText('左心室 → 全身', 160, 470);ctx.fillText('全身 → 右心房', 490, 330);
+  }
+  function tick(now){
+    if(!last)last=now;
+    const dt=Math.min((now-last)/1000,.05);last=now;
+    if(running){
+      const bps=bpm/60;
+      phase=(phase+dt*bps)%1;
+      beats.forEach(b=>{ b.t=(b.t+dt*bps*0.24)%1; });
+      draw();
+    }
+    requestAnimationFrame(tick);
+  }
+  sync();draw();requestAnimationFrame(tick);
+  window.__heart={get bpm(){return bpm},set bpm(v){bpm=v;sync();draw();}};
+})();
+</script>
+</body>
+</html>

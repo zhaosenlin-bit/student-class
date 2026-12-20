@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>四冲程内燃机 · 吸气 压缩 做功 排气</title>
+<style>
+  :root{--paper:#f5f4f0;--card:#fff;--ink:#1c1c19;--ink2:#4b4b44;--muted:#7c7c72;--line:#e2e0d8;--accent:#a34a1f;--blue:#2b6ca3;--red:#c0392b;--green:#2f7d5b}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.7 "PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 20px 60px}
+  header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+  h1{font-size:24px;margin:0;font-weight:650}
+  .sub{color:var(--muted);font-size:14px}
+  .layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(280px,.85fr);gap:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px}
+  .stage{padding:10px}
+  canvas{display:block;width:100%;height:auto;border-radius:6px;background:#fbfaf7}
+  .controls{display:flex;flex-direction:column;gap:14px}
+  .ctl label{display:flex;justify-content:space-between;font-size:13.5px;color:var(--ink2);margin-bottom:4px}
+  input[type=range]{width:100%;accent-color:var(--accent)}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:7px 12px;font:inherit;font-size:13.5px;cursor:pointer;color:var(--ink)}
+  button:hover{border-color:#c9c5b9}
+  button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .readout{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .stat{background:#faf9f5;border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+  .stat b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+  .stat span{font-size:12px;color:var(--muted)}
+  .strokes{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}
+  .stroke{border:1px solid var(--line);border-radius:6px;padding:6px 4px;text-align:center;font-size:12.5px;color:var(--muted);background:#fff}
+  .stroke.active{border-color:var(--accent);color:var(--accent);background:#fbf1ea;font-weight:600}
+  .note{border-left:3px solid var(--accent);background:#fff;padding:12px 14px;border-radius:0 8px 8px 0;color:var(--ink2);font-size:14px;margin-top:14px}
+  .note b{color:var(--ink)}
+  @media(max-width:860px){.layout{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>四冲程内燃机</h1>
+    <span class="sub">吸气 → 压缩 → 做功 → 排气 · 曲轴转两圈完成一个循环</span>
+  </header>
+  <div class="layout">
+    <div>
+      <div class="card stage"><canvas id="engine" width="860" height="560"></canvas></div>
+      <div class="strokes" id="strokes">
+        <div class="stroke" data-s="0">① 吸气</div>
+        <div class="stroke" data-s="1">② 压缩</div>
+        <div class="stroke" data-s="2">③ 做功</div>
+        <div class="stroke" data-s="3">④ 排气</div>
+      </div>
+      <div class="note"><b>为什么是四个冲程？</b> 活塞往复两次、曲轴转两圈，才完成「吸进燃料、压紧点燃、推动活塞、排掉废气」这一整轮。只有做功冲程对外输出动力，另外三个冲程靠飞轮的惯性完成。</div>
+    </div>
+    <div class="controls">
+      <div class="card">
+        <div class="row">
+          <button id="play" class="on">暂停</button>
+          <button id="step">单步 +30°</button>
+        </div>
+        <div class="ctl" style="margin-top:14px">
+          <label><span>转速</span><b><span id="rpmVal">1200</span> r/min</b></label>
+          <input id="rpm" type="range" min="300" max="3200" step="50" value="1200">
+        </div>
+        <div class="ctl" style="margin-top:10px">
+          <label><span>压缩比</span><b><span id="crVal">9.0</span> : 1</b></label>
+          <input id="cr" type="range" min="6" max="14" step="0.5" value="9">
+        </div>
+      </div>
+      <div class="card">
+        <div class="readout">
+          <div class="stat"><span>当前冲程</span><b id="strokeName">吸气</b></div>
+          <div class="stat"><span>曲轴转角</span><b id="angleVal">0°</b></div>
+          <div class="stat"><span>理论热效率</span><b id="etaVal">58%</b></div>
+          <div class="stat"><span>输出功率</span><b id="powerVal">11 kW</b></div>
+        </div>
+        <p class="sub" style="margin:10px 0 0">效率按理想奥托循环 η = 1 − 1/r<sup>γ−1</sup> 计算（γ = 1.4），真实发动机更低。</p>
+      </div>
+      <div class="card">
+        <div class="note" style="margin:0"><b>P–V 图</b> 右侧小图画的是理想奥托循环：压缩、吸热升压、膨胀做功、放热降压。圆点跟着活塞走。</div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  const cv=document.getElementById('engine'),ctx=cv.getContext('2d');
+  const W=cv.width,H=cv.height;
+  const $=id=>document.getElementById(id);
+  let rpm=1200, cr=9, angle=0, running=true, last=0, degPerSec=0;
+  const STROKES=['吸气','压缩','做功','排气'];
+  const STROKE_COL=['#2b6ca3','#d98a2b','#c0392b','#7f8c8d'];
+  const cx=250, topY=70, crankY=430, crankR=62, rodL=205, bore=118, pistonH=46;
+
+  $('rpm').oninput=e=>{rpm=+e.target.value;$('rpmVal').textContent=rpm;};
+  $('cr').oninput=e=>{cr=+e.target.value;$('crVal').textContent=cr.toFixed(1);};
+  $('play').onclick=()=>{running=!running;$('play').textContent=running?'暂停':'继续';$('play').classList.toggle('on',running);};
+  $('step').onclick=()=>{running=false;$('play').textContent='继续';$('play').classList.remove('on');angle=(angle+30)%720;draw();};
+
+  function pistonTopY(a){ // 0° 上止点, 180° 下止点
+    const rad=a*Math.PI/180;
+    const pinX=crankR*Math.sin(rad), pinY=crankR*Math.cos(rad);
+    const pinWX=cx+pinX, pinWY=crankY+pinY;
+    const dx=pinWX-cx;
+    const rodRise=Math.sqrt(Math.max(1,rodL*rodL-dx*dx));
+    return pinWY-rodRise-pistonH;
+  }
+  function strokeIndex(){ return Math.floor(angle/180)%4; }
+  function pad(n,w=2){return String(n).padStart(w,'0');}
+
+  function drawEngine(){
+    // background
+    ctx.clearRect(0,0,W,H);
+    ctx.fillStyle='#fbfaf7'; ctx.fillRect(0,0,W,H);
+    // engine block
+    ctx.fillStyle='#ece8e0'; ctx.strokeStyle='#cfcabd'; ctx.lineWidth=2;
+    roundRect(cx-bore/2-24, topY-30, bore+48, crankY-topY+60, 14, true, true);
+    // bore
+    ctx.fillStyle='#fff'; ctx.fillRect(cx-bore/2, topY-8, bore, crankY-topY-20);
+    // head
+    ctx.fillStyle='#ded8cc'; roundRect(cx-bore/2-24, topY-34, bore+48, 34, 8, true, true);
+    // valves
+    const s=strokeIndex();
+    const intakeOpen=s===0, exhaustOpen=s===3;
+    drawValve(cx-36, topY-8, intakeOpen, '#2b6ca3');
+    drawValve(cx+36, topY-8, exhaustOpen, '#7f8c8d');
+    // spark
+    if(s===2 && angle<390){
+      ctx.strokeStyle='#f1c40f'; ctx.lineWidth=3;
+      for(let i=0;i<7;i++){const a=i/7*Math.PI*2;ctx.beginPath();ctx.moveTo(cx,topY+8);ctx.lineTo(cx+Math.cos(a)*16, topY+8+Math.sin(a)*10);ctx.stroke();}
+    }
+    // gas coloring inside cylinder from piston top to top
+    const py=pistonTopY(angle);
+    let gas;
+    if(s===0) gas='rgba(43,108,163,.16)';
+    else if(s===1) gas=`rgba(217,138,43,${.12+(angle-180)/180*.3})`;
+    else if(s===2) gas=angle<430?'rgba(224,67,54,.55)':'rgba(192,57,43,.28)';
+    else gas='rgba(127,140,141,.32)';
+    ctx.fillStyle=gas; ctx.fillRect(cx-bore/2+1, topY+2, bore-2, Math.max(0,py-topY-2));
+    // piston
+    const grad=ctx.createLinearGradient(cx-bore/2,0,cx+bore/2,0);
+    grad.addColorStop(0,'#9aa4ad');grad.addColorStop(.5,'#d7dce0');grad.addColorStop(1,'#8b969f');
+    ctx.fillStyle=grad; ctx.strokeStyle='#6f7a83'; ctx.lineWidth=2;
+    roundRect(cx-bore/2+3, py, bore-6, pistonH, 5, true, true);
+    // piston rings
+    ctx.strokeStyle='rgba(60,70,80,.5)';ctx.lineWidth=2;
+    for(const dy of [10,17]){ctx.beginPath();ctx.moveTo(cx-bore/2+5,py+dy);ctx.lineTo(cx+bore/2-5,py+dy);ctx.stroke();}
+    // connecting rod
+    const rad=angle*Math.PI/180;
+    const pinWX=cx+crankR*Math.sin(rad), pinWY=crankY+crankR*Math.cos(rad);
+    const wristX=cx, wristY=py+pistonH*0.62;
+    ctx.strokeStyle='#58636d'; ctx.lineWidth=14; ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(wristX,wristY);ctx.lineTo(pinWX,pinWY);ctx.stroke();
+    ctx.strokeStyle='#b9c1c8'; ctx.lineWidth=6;
+    ctx.beginPath();ctx.moveTo(wristX,wristY);ctx.lineTo(pinWX,pinWY);ctx.stroke();
+    // crankshaft
+    ctx.strokeStyle='#4b555e';ctx.lineWidth=12;
+    ctx.beginPath();ctx.moveTo(cx,crankY);ctx.lineTo(pinWX,pinWY);ctx.stroke();
+    ctx.fillStyle='#4b555e';ctx.beginPath();ctx.arc(cx,crankY,16,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#e8e3d8';ctx.beginPath();ctx.arc(cx,crankY,6,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#9aa4ad';ctx.beginPath();ctx.arc(pinWX,pinWY,10,0,Math.PI*2);ctx.fill();
+    // labels
+    ctx.fillStyle='#6b6b62'; ctx.font='12px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('进气门',cx-36,topY-42); ctx.fillText('排气门',cx+36,topY-42); ctx.fillText('火花塞',cx,topY-42);
+    ctx.fillText('活塞',cx, crankY+30); ctx.fillText('曲轴',cx, crankY+48);
+    // stroke label on canvas
+    ctx.textAlign='left'; ctx.fillStyle=STROKE_COL[s]; ctx.font='600 18px sans-serif';
+    ctx.fillText(STROKES[s], 20, 32);
+  }
+  function drawValve(x,y,open,color){
+    ctx.save();
+    ctx.strokeStyle='#6f7a83'; ctx.lineWidth=5;
+    ctx.beginPath();ctx.moveTo(x,y-46);ctx.lineTo(x,y-(open?18:8));ctx.stroke();
+    ctx.fillStyle=open?color:'#8d979f';
+    ctx.beginPath();ctx.moveTo(x-15,y-(open?18:8));ctx.lineTo(x+15,y-(open?18:8));ctx.lineTo(x,y+4);ctx.closePath();ctx.fill();
+    ctx.restore();
+  }
+
+  // PV diagram
+  const pv={x:620,y:70,w:200,h:400};
+  function drawPV(){
+    ctx.fillStyle='#fbfaf7';ctx.fillRect(560,40,290,500);
+    ctx.strokeStyle='#c9c4b8';ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.moveTo(pv.x,pv.y);ctx.lineTo(pv.x,pv.y+pv.h);ctx.lineTo(pv.x+pv.w,pv.y+pv.h);ctx.stroke();
+    ctx.fillStyle='#6b6b62';ctx.font='12px sans-serif';ctx.textAlign='center';
+    ctx.fillText('V（体积）',pv.x+pv.w/2,pv.y+pv.h+24);
+    ctx.save();ctx.translate(pv.x-22,pv.y+pv.h/2);ctx.rotate(-Math.PI/2);ctx.fillText('P（压强）',0,0);ctx.restore();
+    // Otto cycle points normalized
+    const x1=pv.x+10, x2=pv.x+10+150/cr*4.5, x3=x2, x4=x1;
+    const y1=pv.y+pv.h-40, y2=pv.y+110, y3=pv.y+40, y4=pv.y+pv.h-150;
+    const pts=[[x1,y1],[x2,y2],[x3,y3],[x4,y4]];
+    ctx.strokeStyle='#a34a1f';ctx.lineWidth=2.5;ctx.beginPath();
+    ctx.moveTo(pts[0][0],pts[0][1]);
+    for(let i=1;i<4;i++){ctx.lineTo(pts[i][0],pts[i][1]);}
+    ctx.closePath();ctx.stroke();
+    // curve smoothing omitted; draw process labels
+    ctx.fillStyle='#a34a1f';ctx.font='12px sans-serif';
+    ctx.fillText('做功',x2+30,pv.y+70); ctx.fillText('压缩',x1-22,pv.y+200);
+    // marker
+    const s=strokeIndex(), f=(angle%180)/180;
+    let m;
+    if(s===1) m=lerpPt(pts[0],pts[1],f);
+    else if(s===2) m=lerpPt(pts[1],pts[2],f);
+    else if(s===3) m=lerpPt(pts[2],pts[3],f);
+    else m=lerpPt(pts[3],pts[0],f);
+    ctx.fillStyle='#c0392b';ctx.beginPath();ctx.arc(m[0],m[1],7,0,Math.PI*2);ctx.fill();
+  }
+  function lerpPt(a,b,t){return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];}
+  function roundRect(x,y,w,h,r,fill,stroke){
+    ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();
+    if(fill)ctx.fill(); if(stroke)ctx.stroke();
+  }
+
+  function updateReadouts(){
+    const s=strokeIndex();
+    $('strokeName').textContent=STROKES[s];
+    $('strokeName').style.color=STROKE_COL[s];
+    $('angleVal').textContent=Math.round(angle)+'°';
+    const eta=1-Math.pow(1/cr,0.4);
+    $('etaVal').textContent=Math.round(eta*100)+'%';
+    // simple torque model: peak ~120 N·m scaled with compression ratio
+    const torque=60+ (cr-6)*6 + 20*Math.sin(Math.min(1,(angle%180)/180)*Math.PI);
+    const omega=rpm*2*Math.PI/60;
+    $('powerVal').textContent=Math.round(torque*omega/1000)+' kW';
+    [...document.querySelectorAll('.stroke')].forEach(el=>el.classList.toggle('active',+el.dataset.s===s));
+  }
+  function draw(){ drawEngine(); drawPV(); updateReadouts(); }
+  function tick(now){
+    if(!last)last=now;
+    const dt=Math.min((now-last)/1000,0.05); last=now;
+    if(running){
+      // one cycle per 2 revolutions; slow to 0.12x of real time for visibility
+      degPerSec=rpm/60*360*0.12;
+      angle=(angle+degPerSec*dt)%720;
+      draw();
+    }
+    requestAnimationFrame(tick);
+  }
+  draw(); requestAnimationFrame(tick);
+  window.__engine={get angle(){return angle},set angle(v){angle=v;draw();},get rpm(){return rpm},set rpm(v){rpm=v;draw();}};
+})();
+</script>
+</body>
+</html>
