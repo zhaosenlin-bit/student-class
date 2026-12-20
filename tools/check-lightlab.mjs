@@ -62,7 +62,7 @@ const preview = read(path.join(ROOT, 'site', 'lq-preview.js'))
 if (!preview.includes('function lessonUrl(id)')) fail('预览层没有按目录式 launchUrl 解析地址')
 if (!preview.includes('/^courseware\\/[^?]+\\/index\\.html$/')) fail('预览层目录式地址判断缺失')
 const app = read(path.join(ROOT, 'site', 'app.js'))
-if (!app.includes('|motor|lightlab|game-block-')) fail('site/app.js 没有按 plain 课件加载 LightLab')
+if (!app.includes('|lightlab|science-|game-block-')) fail('site/app.js 没有按 plain 课件加载 LightLab')
 
 if (failures.length) {
   for (const message of failures) console.log('× ' + message)

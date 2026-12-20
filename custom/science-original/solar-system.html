@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="太阳系的一天：观察八大行星以不同周期绕太阳公转，点击行星比较直径、自转周期、公转周期和日距。">
+<title>太阳系的一天 · 乐启享互动课件</title>
+<style>
+  :root{--space:#091018;--space2:#101d29;--ink:#eef4f3;--muted:#a4b7bf;--line:rgba(185,212,220,.18);--cyan:#6ed2d3;--gold:#ffbf69;--coral:#ff7d6f;--card:rgba(12,25,35,.82)}
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%;background:var(--space);color:var(--ink);font:15px/1.6 "Microsoft YaHei","PingFang SC",system-ui,sans-serif}
+  body{background:radial-gradient(circle at 75% 15%,rgba(60,107,135,.22),transparent 32%),linear-gradient(180deg,#091018,#0c1721)}
+  button,input{font:inherit}
+  button:focus-visible,input:focus-visible{outline:3px solid rgba(110,210,211,.45);outline-offset:3px}
+  .shell{width:min(1160px,100%);margin:0 auto;padding:26px 22px 34px}
+  header{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;padding:8px 2px 18px;border-bottom:1px solid var(--line)}
+  .eyebrow{font:600 11px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.16em;color:var(--cyan);margin:0 0 8px;text-transform:uppercase}
+  h1{font:700 31px/1.2 "SimSun","Songti SC",serif;margin:0 0 7px;letter-spacing:.02em}
+  .lede{margin:0;max-width:680px;color:var(--muted);font-size:14.5px}
+  .clock{text-align:right;white-space:nowrap}
+  .clock span{display:block;color:var(--muted);font-size:11.5px}
+  .clock strong{font:700 21px/1.3 ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--gold);font-variant-numeric:tabular-nums}
+  .layout{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(280px,.55fr);gap:16px;margin-top:20px}
+  .field{position:relative;min-height:600px;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#08111a;box-shadow:0 24px 60px -38px #000}
+  canvas{display:block;width:100%;height:600px}
+  .field-bar{position:absolute;left:14px;right:14px;bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:12px;pointer-events:none}
+  .hint{padding:7px 10px;border-radius:999px;background:rgba(6,14,21,.72);border:1px solid var(--line);color:var(--muted);font-size:11.5px;backdrop-filter:blur(6px)}
+  .links{display:inline-flex;gap:1px;border:1px solid var(--line);border-radius:999px;background:rgba(6,14,21,.72);padding:3px;pointer-events:auto}
+  .links button{border:0;border-radius:999px;background:transparent;color:var(--muted);padding:6px 10px;cursor:pointer;font-size:11.5px}
+  .links button[aria-pressed="true"]{background:var(--cyan);color:#08141a;font-weight:700}
+  .side{display:flex;flex-direction:column;gap:14px}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:17px;backdrop-filter:blur(10px)}
+  .panel h2{font-size:13px;letter-spacing:.06em;margin:0 0 13px;color:var(--muted)}
+  .planet-name{display:flex;align-items:center;gap:10px;margin:0 0 4px}
+  .dot{width:15px;height:15px;border-radius:50%;box-shadow:0 0 18px currentColor}
+  .planet-name h3{font:700 23px/1.2 "SimSun","Songti SC",serif;margin:0}
+  .english{font:11px ui-monospace,Consolas,monospace;color:var(--muted);letter-spacing:.1em;margin:0 0 14px}
+  .desc{margin:0 0 14px;color:#c4d2d5;font-size:13px;line-height:1.7}
+  .facts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .fact{border:1px solid var(--line);border-radius:9px;padding:10px;background:rgba(255,255,255,.025)}
+  .fact span{display:block;color:var(--muted);font-size:10.5px;margin-bottom:4px}
+  .fact strong{font:700 14px/1.35 ui-monospace,SFMono-Regular,Consolas,monospace;font-variant-numeric:tabular-nums}
+  .controls{display:grid;gap:12px}
+  .control label{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;color:#cfdbde;margin-bottom:6px}
+  .control output{font:700 12px ui-monospace,Consolas,monospace;color:var(--gold)}
+  input[type=range]{width:100%;accent-color:var(--cyan)}
+  .buttons{display:flex;gap:8px}
+  .buttons button{flex:1;border:1px solid var(--line);border-radius:8px;background:rgba(255,255,255,.04);color:var(--ink);padding:9px;cursor:pointer;font-weight:700}
+  .buttons .primary{background:var(--cyan);border-color:var(--cyan);color:#07141a}
+  .foot{margin-top:14px;color:var(--muted);font-size:11.5px;line-height:1.65}
+  @media(max-width:900px){.layout{grid-template-columns:1fr}.field{min-height:520px}canvas{height:520px}.side{display:grid;grid-template-columns:1fr 1fr}.panel:first-child{grid-row:span 1}}
+  @media(max-width:620px){.shell{padding:16px 12px 24px}header{align-items:flex-start;flex-direction:column}.clock{text-align:left}h1{font-size:25px}.field{min-height:430px}canvas{height:430px}.side{display:flex}.field-bar{align-items:flex-end;flex-direction:column}.hint{align-self:flex-start}.facts{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <div>
+      <p class="eyebrow">Science Lab · 地球与宇宙</p>
+      <h1>太阳系的一天</h1>
+      <p class="lede">八颗行星都在绕太阳公转，但离太阳越远，跑一圈要的时间越长。点击任意行星查看它的“宇宙档案”。</p>
+    </div>
+    <div class="clock"><span>模拟时间</span><strong id="clock">0.00 地球年</strong></div>
+  </header>
+
+  <div class="layout">
+    <div class="field">
+      <canvas id="solar" aria-label="太阳和八大行星轨道俯视模拟"></canvas>
+      <div class="field-bar">
+        <span class="hint" id="hint">点击行星选择 · 轨道间距和大小经过可视化压缩</span>
+        <div class="links" role="group" aria-label="视图">
+          <button type="button" id="full" aria-pressed="true">全景</button>
+          <button type="button" id="inner">内行星</button>
+          <button type="button" id="outer">外行星</button>
+        </div>
+      </div>
+    </div>
+
+    <aside class="side">
+      <section class="panel" aria-live="polite">
+        <h2>行星档案</h2>
+        <div class="planet-name"><span class="dot" id="dot"></span><h3 id="name">地球</h3></div>
+        <p class="english" id="english">EARTH · THE BLUE MARBLE</p>
+        <p class="desc" id="desc"></p>
+        <div class="facts">
+          <div class="fact"><span>赤道直径</span><strong id="diameter"></strong></div>
+          <div class="fact"><span>到太阳平均距离</span><strong id="distance"></strong></div>
+          <div class="fact"><span>公转一圈</span><strong id="year"></strong></div>
+          <div class="fact"><span>自转一圈</span><strong id="day"></strong></div>
+        </div>
+      </section>
+
+      <section class="panel controls">
+        <div class="control">
+          <label for="speed">模拟速度 <output id="speedOut">0.30 地球年/秒</output></label>
+          <input id="speed" type="range" min="0.05" max="2" step="0.05" value="0.3">
+        </div>
+        <div class="buttons">
+          <button type="button" class="primary" id="play">暂停公转</button>
+          <button type="button" id="reset">回到起点</button>
+        </div>
+        <p class="foot">轨道按真实公转周期计算：地球每转 1 圈，水星约转 4.15 圈，海王星才走 1/164.8 圈。为了让画面清楚，行星半径和轨道间距没有按同一比例绘制。</p>
+      </section>
+    </aside>
+  </div>
+</div>
+<script>
+(() => {
+  const canvas = document.getElementById('solar');
+  const ctx = canvas.getContext('2d');
+  const planets = [
+    { name:'水星', en:'MERCURY · THE SWIFT MESSENGER', color:'#b6aa9d', r:4.0, au:0.39, period:0.241, diameter:'4,879 km', day:'58.6 地球日', desc:'太阳系里最小、离太阳最近的行星。表面布满环形山，白天和夜晚温差极大。', phase:0.2 },
+    { name:'金星', en:'VENUS · THE MORNING STAR', color:'#e8bd71', r:6.2, au:0.72, period:0.615, diameter:'12,104 km', day:'243 地球日', desc:'被浓厚的二氧化碳大气包裹，表面温度约 464℃，是太阳系最热的行星。它自转方向与多数行星相反。', phase:2.1 },
+    { name:'地球', en:'EARTH · THE BLUE MARBLE', color:'#4aa8df', r:6.5, au:1.00, period:1.000, diameter:'12,742 km', day:'23 时 56 分', desc:'目前已知唯一拥有生命的行星。液态水覆盖约七成表面，稳定的大气层保护着地表环境。', phase:4.3 },
+    { name:'火星', en:'MARS · THE RED PLANET', color:'#d86a4e', r:5.1, au:1.52, period:1.881, diameter:'6,779 km', day:'24 时 37 分', desc:'土壤富含氧化铁，因此呈红色。火星上有太阳系最高的火山奥林帕斯山，也有巨大的峡谷。', phase:5.4 },
+    { name:'木星', en:'JUPITER · THE GIANT', color:'#d7a575', r:11.5, au:5.20, period:11.86, diameter:'139,820 km', day:'9 时 56 分', desc:'太阳系最大的行星，质量超过其他七颗行星总和的两倍。大红斑是一场持续数百年的巨大风暴。', phase:1.1 },
+    { name:'土星', en:'SATURN · THE RINGED WORLD', color:'#e3cb8e', r:9.8, au:9.58, period:29.46, diameter:'116,460 km', day:'10 时 33 分', desc:'拥有最壮观的环系统，主要由冰粒和岩石碎块组成。土星平均密度比水还小。', phase:3.6 },
+    { name:'天王星', en:'URANUS · THE ICE GIANT', color:'#79cbd0', r:8.0, au:19.22, period:84.01, diameter:'50,724 km', day:'17 时 14 分', desc:'一颗冰巨星，大气中的甲烷让它呈现蓝绿色。它的自转轴几乎“躺”在轨道平面上。', phase:0.8 },
+    { name:'海王星', en:'NEPTUNE · THE WINDY WORLD', color:'#4b78d1', r:7.8, au:30.05, period:164.8, diameter:'49,244 km', day:'16 时 06 分', desc:'距太阳最远的行星，风速可超过 2,000 km/h。它是先通过数学计算预言，再被望远镜找到的行星。', phase:2.9 }
+  ];
+  let selected = 2;
+  let playing = true;
+  let speed = 0.3;
+  let simYears = 0;
+  let view = 'full';
+  let last = performance.now();
+  const stars = Array.from({ length: 150 }, (_, i) => ({
+    x: (Math.sin(i * 91.7) + 1) / 2,
+    y: (Math.cos(i * 47.3) + 1) / 2,
+    a: 0.18 + ((i * 13) % 10) / 18
+  }));
+
+  function resize() {
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    const rect = canvas.getBoundingClientRect();
+    canvas.width = Math.max(320, Math.round(rect.width * dpr));
+    canvas.height = Math.round(rect.height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function geometry(w, h) {
+    const cx = w * 0.5;
+    const cy = h * 0.5;
+    let factor = 1;
+    let minAu = 0;
+    let maxAu = 31.5;
+    if (view === 'inner') { minAu = 0; maxAu = 2.1; }
+    if (view === 'outer') { minAu = 4.2; maxAu = 31.8; }
+    const usable = Math.min(w, h) * 0.46;
+    const ring = (au) => {
+      if (view === 'full') return 25 + Math.pow(au / 30.05, 0.47) * (usable - 25);
+      if (view === 'inner') return 32 + (au / 2.1) * (usable - 32);
+      return 28 + ((au - minAu) / (maxAu - minAu)) * (usable - 28);
+    };
+    return { cx, cy, ring, factor };
+  }
+
+  function drawPlanet(p, x, y, r, isSelected) {
+    const grad = ctx.createRadialGradient(x - r * 0.34, y - r * 0.36, r * 0.08, x, y, r);
+    grad.addColorStop(0, '#ffffff');
+    grad.addColorStop(0.2, p.color);
+    grad.addColorStop(1, '#1a2630');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+    if (p.name === '土星') {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(-0.28);
+      ctx.strokeStyle = 'rgba(230,209,151,.8)';
+      ctx.lineWidth = Math.max(1.4, r * 0.16);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r * 1.8, r * 0.55, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (isSelected) {
+      ctx.strokeStyle = 'rgba(110,210,211,.9)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([3, 4]);
+      ctx.beginPath();
+      ctx.arc(x, y, r + 9, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+
+  function positions(w, h) {
+    const g = geometry(w, h);
+    return planets.map((p) => {
+      const angle = p.phase - simYears * Math.PI * 2 / p.period;
+      const radius = g.ring(p.au) * g.factor;
+      return { p, x: g.cx + Math.cos(angle) * radius, y: g.cy + Math.sin(angle) * radius, radius: Math.max(2.5, p.r * (view === 'inner' ? 1.25 : 1)) };
+    });
+  }
+
+  function draw(time) {
+    const dt = Math.min(0.05, (time - last) / 1000);
+    last = time;
+    if (playing) simYears += dt * speed;
+    document.getElementById('clock').textContent = simYears.toFixed(simYears > 100 ? 1 : 2) + ' 地球年';
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = '#08111a';
+    ctx.fillRect(0, 0, w, h);
+    for (const star of stars) {
+      ctx.globalAlpha = star.a * (0.75 + 0.25 * Math.sin(time * 0.001 + star.x * 40));
+      ctx.fillStyle = '#d9e9ec';
+      ctx.fillRect(star.x * w, star.y * h, 1.2, 1.2);
+    }
+    ctx.globalAlpha = 1;
+    const g = geometry(w, h);
+    const pos = positions(w, h);
+    const shown = planets.filter((p) => view === 'full' || (view === 'inner' ? p.au < 2 : p.au > 4));
+    for (const p of shown) {
+      const orbit = g.ring(p.au) * g.factor;
+      ctx.strokeStyle = p.name === planets[selected].name ? 'rgba(110,210,211,.34)' : 'rgba(170,203,213,.12)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.ellipse(g.cx, g.cy, orbit, orbit, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    const sunGrad = ctx.createRadialGradient(g.cx, g.cy, 1, g.cx, g.cy, 36);
+    sunGrad.addColorStop(0, '#fff8c9');
+    sunGrad.addColorStop(0.25, '#ffd166');
+    sunGrad.addColorStop(0.55, 'rgba(255,145,61,.75)');
+    sunGrad.addColorStop(1, 'rgba(255,110,40,0)');
+    ctx.fillStyle = sunGrad;
+    ctx.beginPath();
+    ctx.arc(g.cx, g.cy, 36, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff6c7';
+    ctx.beginPath();
+    ctx.arc(g.cx, g.cy, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffe09a';
+    ctx.font = '700 11px "Microsoft YaHei",sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('太阳', g.cx, g.cy + 28);
+    for (const item of pos) {
+      if (view === 'inner' && item.p.au > 2) continue;
+      if (view === 'outer' && item.p.au < 4) continue;
+      drawPlanet(item.p, item.x, item.y, item.radius, item.p.name === planets[selected].name);
+      if (view !== 'outer' || item.p.au > 4) {
+        ctx.fillStyle = item.p.name === planets[selected].name ? '#eafafa' : 'rgba(214,229,231,.8)';
+        ctx.font = `${item.p.name === planets[selected].name ? '700 ' : ''}11px "Microsoft YaHei",sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText(item.p.name, item.x, item.y - item.radius - 7);
+      }
+    }
+    requestAnimationFrame(draw);
+  }
+
+  function updateInfo() {
+    const p = planets[selected];
+    document.getElementById('dot').style.background = p.color;
+    document.getElementById('dot').style.color = p.color;
+    document.getElementById('name').textContent = p.name;
+    document.getElementById('english').textContent = p.en;
+    document.getElementById('desc').textContent = p.desc;
+    document.getElementById('diameter').textContent = p.diameter;
+    document.getElementById('distance').textContent = p.au.toFixed(2) + ' AU';
+    document.getElementById('year').textContent = p.period < 2 ? p.period.toFixed(3) + ' 地球年' : p.period.toFixed(1) + ' 地球年';
+    document.getElementById('day').textContent = p.day;
+  }
+
+  function chooseAt(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+    const pos = positions(canvas.clientWidth, canvas.clientHeight);
+    let best = -1;
+    let bestDist = 26;
+    pos.forEach((item, index) => {
+      if (view === 'inner' && item.p.au > 2) return;
+      if (view === 'outer' && item.p.au < 4) return;
+      const d = Math.hypot(x - item.x, y - item.y);
+      if (d < bestDist) { bestDist = d; best = index; }
+    });
+    if (best >= 0) {
+      selected = best;
+      updateInfo();
+    }
+  }
+
+  canvas.addEventListener('click', (event) => chooseAt(event.clientX, event.clientY));
+  document.getElementById('speed').addEventListener('input', (event) => {
+    speed = Number(event.target.value);
+    document.getElementById('speedOut').textContent = speed.toFixed(2) + ' 地球年/秒';
+  });
+  document.getElementById('play').addEventListener('click', (event) => {
+    playing = !playing;
+    event.currentTarget.textContent = playing ? '暂停公转' : '继续公转';
+  });
+  document.getElementById('reset').addEventListener('click', () => { simYears = 0; });
+  document.querySelectorAll('.links button').forEach((button) => {
+    button.addEventListener('click', () => {
+      view = button.id;
+      document.querySelectorAll('.links button').forEach((item) => item.setAttribute('aria-pressed', String(item === button)));
+      if (view === 'inner' && planets[selected].au > 2) { selected = 2; updateInfo(); }
+      if (view === 'outer' && planets[selected].au < 4) { selected = 4; updateInfo(); }
+    });
+  });
+
+  new ResizeObserver(resize).observe(canvas);
+  resize();
+  updateInfo();
+  requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>
