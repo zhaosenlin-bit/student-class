@@ -30,7 +30,8 @@ const copy = (from, to) => {
 
 for (const target of targets) {
   for (const id of ids) {
-    copy(path.join(here, `${id.replace(/^science-/, '')}.html`), path.join(target, `${id}.html`))
+    /* 静态站的入口是 courseware/<id>/index.html，不能平铺成 <id>.html。 */
+    copy(path.join(here, `${id.replace(/^science-/, '')}.html`), path.join(target, id, 'index.html'))
   }
 }
 
@@ -38,6 +39,13 @@ const coverDir = path.join(root, 'mirror', 'library', 'assets', 'images', 'cours
 if (fs.existsSync(coverDir)) {
   for (const id of ids) {
     copy(path.join(here, 'covers', `${id}.svg`), path.join(coverDir, `${id}.svg`))
+  }
+}
+/* 成品里的封面目录也要有，不然线上是 404。 */
+const distCoverDir = path.join(root, 'dist', 'images', 'course-covers-v13')
+if (fs.existsSync(distCoverDir)) {
+  for (const id of ids) {
+    copy(path.join(here, 'covers', `${id}.svg`), path.join(distCoverDir, `${id}.svg`))
   }
 }
 
