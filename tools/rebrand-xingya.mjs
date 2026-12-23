@@ -114,13 +114,44 @@ const REBRAND = [
   ['#9fd3f5', '#7ed6c1']
 ];
 
+/*
+ * 体验文案也要保持教学版干净：不保留商店链接、付费导向或“免费体验版”
+ * 这类版本促销口吻。这里在生成源文件时直接清掉，网页与安卓包共用
+ * 同一份干净结果，不再依赖安装脚本事后删除。
+ */
+const CLEAN_PROMO = [
+  ['免费体验版', '体验版'],
+  [
+    '体验版：4 关 + 双人 PK。完整版有 32 关（一到六年级）、自己出题、全部 PK 题库！',
+    '体验版包含 4 关与双人 PK；完整版包含 32 关、自己出题与全部 PK 题库。'
+  ],
+  [
+    '体验版：4 关 + 双人对战。完整版有 29 关、自己出题、全部对战词库！',
+    '体验版包含 4 关与双人对战；完整版包含 29 关、自己出题与全部对战词库。'
+  ],
+  ['体验版 · 完整版（32 关 + 自己出题 + 全部 PK 题库）', '体验版与完整版按关卡逐步挑战'],
+  ['体验版 · 完整版（29 关 + 自己出题 + 全部对战词库）', '体验版与完整版按关卡逐步挑战'],
+  ['融合成', '合成'],
+  ['融合失败', '合成失败'],
+  ['才能融合', '才能合成'],
+  ['融合好的', '合成好的'],
+  ['https://www.16688.store/shop/XYLY', '']
+];
+
 for (const [from, to] of files) {
   let s = from ? fs.readFileSync(path.join(SRC, from), 'utf8') : extracted.stdout;
   if (from?.includes('融合大作战3.0') || to === 'xingya-pinyin-full.html') {
     for (const [a, b] of VIP_REPLACEMENTS) s = s.split(a).join(b);
   }
   for (const [a, b] of REBRAND) s = s.split(a).join(b);
+  s = s.replace(
+    /<a\b[^>]*class\s*=\s*["'][^"']*\bget-full\b[^"']*["'][^>]*>[\s\S]*?<\/a>/gi,
+    ''
+  );
+  for (const [a, b] of CLEAN_PROMO) s = s.split(a).join(b);
   fs.writeFileSync(path.join(OUT, to), s);
-  const bad = ['VIP', '作者微信', 'lxzxx8', '抖音', '盗版', '融合大作战'].map((p) => p + '=' + (s.split(p).length - 1));
+  const bad = ['VIP', '作者微信', 'lxzxx8', '抖音', '盗版', '融合大作战', '16688.store', 'get-full', '免费体验版'].map(
+    (p) => p + '=' + (s.split(p).length - 1)
+  );
   console.log(to, s.length, bad.join(' '));
 }

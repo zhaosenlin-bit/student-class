@@ -137,6 +137,7 @@ const replaceInPages = (target, from, to) => {
 function catalogEntry(item, extra, coverExt = 'png') {
   const stages = item.stages && item.stages.length ? item.stages : ['通用'];
   const packable = item.type === 'course' && item.downloadable !== false;
+  const coverName = item.coverName || item.id;
   const entry = {
     id: item.id,
     title: item.title,
@@ -150,7 +151,7 @@ function catalogEntry(item, extra, coverExt = 'png') {
     features: item.features || [],
     modules: item.modules || [],
     taxonomy: item.taxonomy || [],
-    cover: `./images/course-covers-v13/${item.id}.${coverExt}${item.coverVersion ? `?v=${encodeURIComponent(item.coverVersion)}` : ''}`,
+    cover: `./images/course-covers-v13/${coverName}.${coverExt}${item.coverVersion ? `?v=${encodeURIComponent(item.coverVersion)}` : ''}`,
     dimension: '2d',
     edition: '独立版',
     kind: item.kind || '课件',
@@ -360,12 +361,13 @@ for (const item of manifest.items) {
    */
   fs.mkdirSync(COVER_DIR, { recursive: true });
   const shot = path.join(here, 'covers', `${item.id}.png`);
+  const coverName = item.coverName || item.id;
   let coverExt = 'png';
   if (fs.existsSync(shot)) {
-    fs.copyFileSync(shot, path.join(COVER_DIR, `${item.id}.png`));
+    fs.copyFileSync(shot, path.join(COVER_DIR, `${coverName}.png`));
   } else {
     coverExt = 'svg';
-    fs.writeFileSync(path.join(COVER_DIR, `${item.id}.svg`), coverSvg(item), 'utf8');
+    fs.writeFileSync(path.join(COVER_DIR, `${coverName}.svg`), coverSvg(item), 'utf8');
     console.warn('  ! 没有截图，退回生成的封面：' + item.id);
   }
 
