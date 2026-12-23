@@ -35,17 +35,27 @@ function walk(dir, base = dir, out = [], skip = () => false) {
   return out;
 }
 
-/* 把一个目录打成一个 zip，落在 outFile。 */
-export function zipDirectory(dir, outFile, { prefix = '', skip = () => false } = {}) {
-  const files = walk(dir, dir, [], skip);
+/*
+ * 把一个目录或单个文件打成 zip，落在 outFile。
+ *
+ * entryName 只在打包单个文件时使用，让下载包里的安装包沿用新名字，
+ * 不再把旧素材文件名带出去。
+ */
+export function zipDirectory(source, outFile, { prefix = '', skip = () => false, entryName = '' } = {}) {
+  const stat = fs.statSync(source);
+  const isDirectory = stat.isDirectory();
+  const base = isDirectory ? source : path.dirname(source);
+  const files = isDirectory ? walk(source, source, [], skip) : [source];
   const parts = [];
   const central = [];
   let offset = 0;
 
   for (const file of files) {
     const name =
-      (prefix ? prefix + '/' : '') +
-      path.relative(dir, file).split(path.sep).join('/');
+      !isDirectory && entryName
+        ? entryName
+        : (prefix ? prefix + '/' : '') +
+          path.relative(base, file).split(path.sep).join('/');
     const data = fs.readFileSync(file);
     const nameBytes = Buffer.from(name, 'utf8');
     const crc = crc32(data);

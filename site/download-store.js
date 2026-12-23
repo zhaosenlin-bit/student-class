@@ -255,7 +255,7 @@ export function createDownloadUI({ api, esc, product, main, modal, toast, close 
                 f.platform ? ` · ${esc(f.platform)}` : ''
               }</a>`
           )
-          .join('')}<p>手机上装好就能用；电脑版在上面的「下载课件」里。</p></div>`
+          .join('')}<p>下载后解压，安装其中的安卓应用；电脑版在上面的「下载课件」里。</p></div>`
       : '';
     const lead = lede
       ? `<div class="download-lede" data-lq-lede><div class="download-lede-text" data-lq-lede-text>${richText(lede)}</div><button type="button" class="download-lede-more" data-lq-lede-toggle aria-expanded="false">展开简介</button></div>`
@@ -268,7 +268,7 @@ export function createDownloadUI({ api, esc, product, main, modal, toast, close 
       .join('');
     document.title = p.title + ' · 乐启享';
     const fileSection = files.length
-      ? `<section class="download-files" id="download-files"><h2>可下载的文件</h2><p class="download-files-note">按自己的系统挑一个版本，装上就能用。</p>${fileList(
+      ? `<section class="download-files" id="download-files"><h2>可下载的文件</h2><p class="download-files-note">按自己的设备选择版本，下载后即可打开或安装。</p>${fileList(
           files
         )}</section>`
       : '';

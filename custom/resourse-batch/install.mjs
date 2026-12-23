@@ -274,7 +274,7 @@ for (const item of manifest.items) {
         fs.mkdirSync(dir, { recursive: true });
         const to = path.join(dir, version.name);
         if (version.zip) {
-          zipDirectory(from, to, { skip: zipSkip });
+          zipDirectory(from, to, { skip: zipSkip, entryName: version.zipEntry || '' });
         } else {
           fs.copyFileSync(from, to);
         }
@@ -329,7 +329,7 @@ for (const item of manifest.items) {
         const dir = path.join(target, item.id, 'files');
         fs.mkdirSync(dir, { recursive: true });
         const to = path.join(dir, file.name);
-        if (file.zip) zipDirectory(from, to, { skip: zipSkip });
+        if (file.zip) zipDirectory(from, to, { skip: zipSkip, entryName: file.zipEntry || '' });
         else fs.copyFileSync(from, to);
       }
       const bytes = fs.statSync(path.join(TARGETS[0], item.id, 'files', file.name)).size;
