@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>重力与自由落体 · 乐启享互动课件</title>
+  <!-- 来源: https://github.com/Tanha-007/Steam-Lab/blob/master/phys-gravity.html，已本地化为中文并整理为自包含页面 -->
+  <style>
+    :root{--ink:#17212b;--muted:#5f6b78;--paper:#f4f7fb;--card:#ffffff;--line:#dce5ef;--earth:#3b82f6;--moon:#94a3b8;--accent:#0f766e}
+    *{box-sizing:border-box}
+    body{margin:0;background:linear-gradient(180deg,#eef4fb 0%,#f8fafc 100%);color:var(--ink);font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;line-height:1.65}
+    .wrap{max-width:1080px;margin:0 auto;padding:32px 20px 64px}
+    header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:24px}
+    header h1{margin:0;font-size:28px;font-weight:800}
+    .badge{font-size:12px;color:var(--accent);border:1px solid #a7d8d2;background:#e6f6f3;padding:6px 10px;border-radius:999px}
+    .stage{position:relative;height:430px;overflow:hidden;border:3px solid #bfd7ef;border-radius:12px;background:linear-gradient(180deg,#e0f2fe 0%,#f0f9ff 100%)}
+    .axis{position:absolute;top:12px;right:14px;font-size:12px;color:var(--muted);text-align:right}
+    .ball{position:absolute;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;font-size:15px;box-shadow:0 8px 20px #0002;transition:none}
+    .earth-ball{background:radial-gradient(circle at 30% 30%,#93c5fd,#2563eb);border:2px solid #1e40af}
+    .moon-ball{background:radial-gradient(circle at 30% 30%,#f3f4f6,#94a3b8);border:2px solid #64748b}
+    #earth{left:18%;top:40px}
+    #moon{left:60%;top:40px}
+    .floor{position:absolute;bottom:0;height:42px;width:100%;background:linear-gradient(90deg,#78716c,#a16207);border-top:2px solid #44403c}
+    .readout{position:absolute;left:12px;top:12px;width:min(320px,calc(100% - 24px));background:#fffd;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;box-shadow:0 6px 18px #00000012}
+    .readout b{font-size:20px;font-variant-numeric:tabular-nums}
+    .controls{display:grid;grid-template-columns:1fr 260px;gap:20px;margin-top:22px}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
+    .card h2{margin:0 0 12px;font-size:18px}
+    .slider-row{display:grid;gap:10px}
+    .slider-row label{font-weight:700}
+    .slider-row input[type=range]{width:100%;accent-color:var(--accent)}
+    .buttons{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+    button{font:inherit;border:1px solid #b9c7d6;background:#fff;color:var(--ink);padding:10px 16px;border-radius:8px;cursor:pointer}
+    button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+    button:disabled{opacity:.55;cursor:not-allowed}
+    .data{display:none;margin-top:16px;background:#eef2ff;border-left:5px solid #3b82f6;border-radius:8px;padding:14px;font-size:14px}
+    .note{color:var(--muted);font-size:13px;margin-top:12px}
+    @media(max-width:760px){.controls{grid-template-columns:1fr}.stage{height:380px}.ball{width:52px;height:52px;font-size:13px}#earth{left:8%}#moon{left:56%}}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <div>
+        <h1>重力与自由落体</h1>
+        <div class="badge">小学科学 · 初中物理</div>
+      </div>
+      <div class="axis">地球 g = 9.8 m/s²<br>月球 g = 1.6 m/s²</div>
+    </header>
+    <section class="stage" id="stage">
+      <div class="readout">
+        地球：<b id="earthV">0.0</b> m/s<br>
+        月球：<b id="moonV">0.0</b> m/s
+      </div>
+      <div id="earth" class="ball earth-ball">地球</div>
+      <div id="moon" class="ball moon-ball">月球</div>
+      <div class="floor"></div>
+    </section>
+    <section class="controls">
+      <div class="card">
+        <h2>实验说明</h2>
+        <p>两个物体从同一高度同时释放。地球表面重力加速度更大，因此同一时间内速度增加更快，落地也更早。月球重力较小，物体下落更慢。</p>
+        <div class="buttons">
+          <button class="primary" id="dropBtn">释放物体</button>
+          <button id="resetBtn">重新开始</button>
+        </div>
+        <div class="data" id="data">
+          <strong>实验结果</strong><br>
+          地球：时间 <span id="earthT">0.0</span> s，速度 <span id="earthFV">0.0</span> m/s<br>
+          月球：时间 <span id="moonT">0.0</span> s，速度 <span id="moonFV">0.0</span> m/s
+        </div>
+        <p class="note">动画按真实时间比例播放；物体下落距离与时间满足 h = ½gt²。</p>
+      </div>
+      <div class="card">
+        <h2>改变高度</h2>
+        <div class="slider-row">
+          <label for="height">下落高度：<span id="heightValue">20</span> 米</label>
+          <input id="height" type="range" min="5" max="120" value="20" step="5">
+        </div>
+        <p class="note">调整高度后，请先点「重新开始」，再释放物体。</p>
+      </div>
+    </section>
+  </main>
+  <script>
+    const G = { earth: 9.8, moon: 1.6 };
+    const stage = document.getElementById('stage');
+    const earth = document.getElementById('earth');
+    const moon = document.getElementById('moon');
+    const dropBtn = document.getElementById('dropBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const data = document.getElementById('data');
+    let height = 20;
+    let running = false;
+
+    function setHeight(value) {
+      height = Number(value);
+      document.getElementById('heightValue').textContent = String(height);
+      reset();
+    }
+
+    document.getElementById('height').addEventListener('input', (event) => setHeight(event.target.value));
+
+    function reset() {
+      running = false;
+      data.style.display = 'none';
+      dropBtn.disabled = false;
+      for (const id of ['earth', 'moon']) {
+        document.getElementById(id).style.top = '40px';
+      }
+      for (const id of ['earthV', 'moonV', 'earthT', 'moonT', 'earthFV', 'moonFV']) {
+        document.getElementById(id).textContent = '0.0';
+      }
+    }
+
+    function drop() {
+      if (running) return;
+      running = true;
+      dropBtn.disabled = true;
+      data.style.display = 'none';
+      const travel = stage.clientHeight - 118;
+      const pixelPerMeter = travel / height;
+      const starts = { earth: performance.now(), moon: performance.now() };
+      const done = { earth: false, moon: false };
+
+      function frame(now) {
+        for (const key of ['earth', 'moon']) {
+          const elapsed = Math.min((now - starts[key]) / 1000, Math.sqrt((2 * height) / G[key]));
+          const dist = 0.5 * G[key] * elapsed * elapsed;
+          const vel = G[key] * elapsed;
+          document.getElementById(key).style.top = `${40 + dist * pixelPerMeter}px`;
+          document.getElementById(`${key}V`).textContent = vel.toFixed(1);
+          if (elapsed >= Math.sqrt((2 * height) / G[key])) {
+            done[key] = true;
+            document.getElementById(`${key}T`).textContent = elapsed.toFixed(1);
+            document.getElementById(`${key}FV`).textContent = vel.toFixed(1);
+          }
+        }
+        if (done.earth && done.moon) {
+          running = false;
+          dropBtn.disabled = false;
+          data.style.display = 'block';
+        } else {
+          requestAnimationFrame(frame);
+        }
+      }
+      requestAnimationFrame(frame);
+    }
+
+    dropBtn.addEventListener('click', drop);
+    resetBtn.addEventListener('click', reset);
+  </script>
+</body>
+</html>
