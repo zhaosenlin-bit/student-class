@@ -1,0 +1,552 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>五年级科学 · 计量时间（摆）（3D）</title>
+<meta name="description" content="五年级科学交互教具：改变摆长、卡住摆锤，观察摆钟周期与走时快慢的变化。">
+<link rel="stylesheet" href="./vendor/fonts/fonts.css">
+</head>
+<body>
+<!-- lab-kit:start -->
+<script src="./pendulum-clock.bundle.js"></script>
+<!-- lab-kit:end -->
+<script>
+(function () {
+  var cid = 'lq-g5-sci-time'
+  function send(phase) {
+    try { parent.postMessage({ version: 1, type: 'xiaobai:courseware-startup', courseId: cid, phase: phase }, '*') } catch (e) {}
+  }
+  send('document-loaded')
+  window.addEventListener('load', function () { send('ready') })
+  setTimeout(function () { send('ready') }, 1200)
+})()
+</script>
+<script type="module">
+const { THREE, Lab, MAT, GEO, clamp, lerp, approach, fmt } = window.LabKit
+
+const TAU = Math.PI * 2
+const G = 9.8
+const T_NOMINAL = 2.0
+const L_MIN = 0.5
+const L_MAX = 1.2
+const L_START = 0.8
+const DIAL_Y = 1.30
+const HOLE_R = 0.205
+const SWING_AMP = 0.062
+
+// 1. 实验台：真实 1.82 m 落地摆钟，左侧留给三维模型，右侧放读数与控制
+const lab = new Lab({
+  prompt: '计量时间（摆）· 摆长与周期',
+  no: 3, title: '摆钟', sub: '摆长与周期',
+  size: 1.82,
+  view: { az: 23, el: 9, dist: 2.16, target: [0, 0.88, 0], fov: 30 },
+  cut: { a: [0.28, 0, 1], b: [0, 1, 0], center: [0, 0.90, 0], reach: 0.95 },
+  pills: ['three.js', '真实摆长', '可交互'],
+})
+
+const extraStyle = document.createElement('style')
+extraStyle.textContent = `
+.g5-presets { display:flex; flex-wrap:wrap; align-items:center; gap:.42em; margin-top:.55em; font-size:clamp(11px,.84vw,15px); color:var(--mute) }
+.g5-presets span { margin-right:.15em }
+.g5-presets button { font:inherit; color:var(--ink); background:transparent; border:1px solid var(--line); border-radius:999px; padding:.42em .78em; cursor:pointer; transition:border-color .2s, background .2s, color .2s }
+.g5-presets button:hover { border-color:var(--faint) }
+.g5-presets button.act { background:var(--ink); color:var(--paper); border-color:var(--ink) }
+.g5-hint { margin-top:.72em; font-size:clamp(10px,.78vw,14px); color:var(--mute); line-height:1.55 }
+.g5-hint b { color:var(--ink); font-weight:500 }
+.g5-back { display:inline-flex; align-items:center; gap:.35em; margin-top:.85em; padding:.46em .95em; border:1px solid var(--line); border-radius:999px; color:var(--ink); text-decoration:none; font-size:clamp(11px,.82vw,14px); transition:border-color .2s, background .2s }
+.g5-back:hover { border-color:var(--faint); background:rgba(255,255,255,.45) }
+`
+document.head.appendChild(extraStyle)
+
+// 2. 材质：胡桃木外壳、黄铜机芯、珐琅表圈、烤蓝钢指针
+const wood = MAT.paint({ color: [0.115, 0.046, 0.018], roughness: 0.34, clearcoat: 0.55, clearcoatRoughness: 0.22 })
+const woodDark = MAT.paint({ color: [0.052, 0.025, 0.013], roughness: 0.44, clearcoat: 0.32 })
+const woodEdge = MAT.paint({ color: [0.17, 0.068, 0.024], roughness: 0.30, clearcoat: 0.62 })
+const brass = MAT.brass({ roughness: 0.18 })
+const brassDark = MAT.brass({ color: [0.56, 0.43, 0.21], roughness: 0.27 })
+const gold = MAT.gold({ roughness: 0.16 })
+const enamel = MAT.enamel({ color: [0.89, 0.84, 0.71] })
+const blued = MAT.bluedSteel({ roughness: 0.20 })
+const ink = MAT.satin({ color: [0.025, 0.03, 0.04], roughness: 0.43 })
+const plateMat = MAT.bluedSteel({ color: [0.035, 0.048, 0.075], roughness: 0.52 })
+const handRed = MAT.paint({ color: [0.62, 0.075, 0.04], roughness: 0.3, clearcoat: 0.7 })
+const steel = MAT.steel({ roughness: 0.18 })
+
+// ---------------- 几何小工具
+function archShape(width, baseY, arcY, radius) {
+  const s = new THREE.Shape()
+  s.moveTo(-width / 2, baseY)
+  s.lineTo(width / 2, baseY)
+  s.lineTo(width / 2, arcY)
+  s.absarc(0, arcY, radius, 0, Math.PI, false)
+  s.lineTo(-width / 2, baseY)
+  s.closePath()
+  return s
+}
+
+function handGeometry(length, tail, width, tip, depth = 0.004) {
+  const s = new THREE.Shape()
+  s.moveTo(-tail * 0.42, -tail)
+  s.lineTo(-tail * 0.7, -tail * 0.15)
+  s.lineTo(-width / 2, 0.015)
+  s.lineTo(-width * 0.44, length * 0.72)
+  s.lineTo(-tip / 2, length * 0.88)
+  s.lineTo(0, length)
+  s.lineTo(tip / 2, length * 0.88)
+  s.lineTo(width * 0.44, length * 0.72)
+  s.lineTo(width / 2, 0.015)
+  s.lineTo(tail * 0.7, -tail * 0.15)
+  s.lineTo(tail * 0.42, -tail)
+  s.closePath()
+  return GEO.extrude(s, depth, 0.0007)
+}
+
+function dialTexture() {
+  const size = 1024
+  const c = document.createElement('canvas')
+  c.width = c.height = size
+  const x = c.getContext('2d')
+  const R = size / 2
+  x.clearRect(0, 0, size, size)
+  x.translate(R, R)
+
+  // 60 分刻度，其中 12 个整点刻度更长更粗
+  for (let i = 0; i < 60; i++) {
+    const a = (i / 60) * TAU - Math.PI / 2
+    const major = i % 5 === 0
+    const r0 = R * (major ? 0.895 : 0.925)
+    const r1 = R * 0.976
+    x.beginPath()
+    x.moveTo(Math.cos(a) * r0, Math.sin(a) * r0)
+    x.lineTo(Math.cos(a) * r1, Math.sin(a) * r1)
+    x.strokeStyle = major ? '#261b12' : '#6a5847'
+    x.lineWidth = major ? 8 : 3.5
+    x.lineCap = 'round'
+    x.stroke()
+  }
+
+  // 1–12 时标：经典衬线数字，12/3/6/9 用暗红强调
+  x.textAlign = 'center'
+  x.textBaseline = 'middle'
+  for (let h = 1; h <= 12; h++) {
+    const a = (h / 12) * TAU - Math.PI / 2
+    const r = R * 0.785
+    x.save()
+    x.translate(Math.cos(a) * r, Math.sin(a) * r)
+    x.fillStyle = h % 3 === 0 ? '#7c241b' : '#2b2017'
+    x.font = `${h % 3 === 0 ? '600' : '500'} ${Math.round(size * 0.078)}px Georgia, "Times New Roman", serif`
+    x.fillText(String(h), 0, size * 0.004)
+    x.restore()
+  }
+
+  // 表圈上方的小标识
+  x.fillStyle = '#6f5a43'
+  x.font = `600 ${Math.round(size * 0.025)}px Inter, "Microsoft YaHei", sans-serif`
+  x.letterSpacing = '4px'
+  x.fillText('五 年 级 科 学', 0, -R * 0.60)
+
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  t.anisotropy = 8
+  return t
+}
+
+const rbox = (w, h, d, r = 0.006) => GEO.rbox(w, h, d, r)
+
+// ---------------- 3. 木壳：底座、下背板、立柱、横档、拱顶钟罩、背板
+const baseGroup = new THREE.Group()
+for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+  const foot = new THREE.Mesh(GEO.rbox(0.075, 0.03, 0.075, 0.008), woodDark)
+  foot.position.set(sx * 0.23, 0.016, sz * 0.11)
+  baseGroup.add(foot)
+}
+const plinth = new THREE.Mesh(GEO.rbox(0.58, 0.085, 0.34, 0.012), wood)
+plinth.position.set(0, 0.073, 0)
+baseGroup.add(plinth)
+const plinthCap = new THREE.Mesh(GEO.rbox(0.54, 0.024, 0.30, 0.008), woodEdge)
+plinthCap.position.set(0, 0.126, 0)
+baseGroup.add(plinthCap)
+lab.add(baseGroup, { name: '木底座', explode: [0, -0.02, 0.18], xray: 'shell' })
+
+lab.mesh(GEO.rbox(0.48, 0.965, 0.028, 0.006), woodDark, { name: '下背板', pos: [0, 0.5975, -0.10], explode: [0, 0.0, -0.26], xray: 'shell' })
+
+for (const side of [-1, 1]) {
+  const g = new THREE.Group()
+  g.position.set(side * 0.256, 0.5975, 0.035)
+  const post = new THREE.Mesh(GEO.rbox(0.038, 0.965, 0.085, 0.008), wood)
+  g.add(post)
+  for (const y of [-0.445, 0.445]) {
+    const collar = new THREE.Mesh(GEO.rbox(0.047, 0.018, 0.098, 0.005), brassDark)
+    collar.position.y = y
+    g.add(collar)
+  }
+  lab.add(g, { name: side < 0 ? '左立柱' : '右立柱', explode: [side * 0.27, 0.0, 0.16], xray: 'shell' })
+}
+
+lab.mesh(rbox(0.49, 0.030, 0.098, 0.007), wood, { name: '上横档', pos: [0, 1.075, 0.035], explode: [0, 0.08, 0.25], xray: 'shell' })
+lab.mesh(rbox(0.49, 0.035, 0.074, 0.006), wood, { name: '下横档', pos: [0, 0.125, 0.045], explode: [0, -0.04, 0.24], xray: 'shell' })
+
+const hoodShape = archShape(0.60, 1.08, 1.45, 0.30)
+const dialHole = new THREE.Path()
+dialHole.absarc(0, DIAL_Y, HOLE_R, 0, TAU, true)
+hoodShape.holes.push(dialHole)
+
+const hoodGroup = new THREE.Group()
+const hoodMesh = new THREE.Mesh(GEO.extrude(hoodShape, 0.17, 0.007), wood)
+hoodMesh.position.z = -0.02
+hoodGroup.add(hoodMesh)
+const cornice = new THREE.Mesh(GEO.rbox(0.615, 0.034, 0.19, 0.008), woodEdge)
+cornice.position.set(0, 1.08, -0.02)
+hoodGroup.add(cornice)
+lab.add(hoodGroup, { name: '木钟罩', explode: [0, 0.04, 0.28], xray: 'shell' })
+
+const hoodBrass = new THREE.Group()
+const archTrim = new THREE.Mesh(new THREE.TorusGeometry(0.297, 0.0065, 10, 72, Math.PI), brass)
+archTrim.position.set(0, 1.45, 0.067)
+hoodBrass.add(archTrim)
+const finialBase = new THREE.Mesh(GEO.rbox(0.11, 0.018, 0.10, 0.005), brassDark)
+finialBase.position.set(0, 1.756, -0.02)
+const finialStem = new THREE.Mesh(GEO.disc(0.016, 0.026, 0.004, 24), brass)
+finialStem.position.set(0, 1.776, -0.02)
+const finialBall = new THREE.Mesh(new THREE.SphereGeometry(0.031, 32, 20), gold)
+finialBall.position.set(0, 1.807, -0.02)
+hoodBrass.add(finialBase, finialStem, finialBall)
+lab.add(hoodBrass, { name: '黄铜顶饰', explode: [0, 0.05, 0.28] })
+
+const backArch = new THREE.Mesh(GEO.extrude(archShape(0.57, 1.08, 1.45, 0.285), 0.025, 0.004), woodDark)
+backArch.position.z = -0.12
+lab.add(backArch, { name: '拱形背板', explode: [0, 0.0, -0.26], xray: 'shell' })
+
+// ---------------- 4. 镂空表盘：珐琅环、刻度贴花、三根指针
+const dialGroup = new THREE.Group()
+dialGroup.position.set(0, DIAL_Y, 0)
+const dialRing = new THREE.Mesh(GEO.tube(0.20, 0.14, 0.012, 128).rotateX(Math.PI / 2), enamel)
+dialRing.position.z = 0.052
+dialGroup.add(dialRing)
+
+const dialDecal = new THREE.Mesh(
+  new THREE.CircleGeometry(0.198, 128),
+  new THREE.MeshBasicMaterial({ map: dialTexture(), transparent: true, depthWrite: false, toneMapped: false })
+)
+dialDecal.position.z = 0.0585
+dialGroup.add(dialDecal)
+
+const outerBezel = new THREE.Mesh(new THREE.TorusGeometry(0.201, 0.007, 12, 96), brass)
+outerBezel.position.z = 0.059
+dialGroup.add(outerBezel)
+const innerBezel = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.0036, 10, 96), brassDark)
+innerBezel.position.z = 0.059
+dialGroup.add(innerBezel)
+
+const hourHand = new THREE.Group()
+hourHand.position.z = 0.066
+hourHand.add(new THREE.Mesh(handGeometry(0.084, 0.020, 0.013, 0.020, 0.004), blued))
+const minuteHand = new THREE.Group()
+minuteHand.position.z = 0.072
+minuteHand.add(new THREE.Mesh(handGeometry(0.132, 0.026, 0.0085, 0.013, 0.0035), blued))
+const secondHand = new THREE.Group()
+secondHand.position.z = 0.078
+secondHand.add(new THREE.Mesh(handGeometry(0.158, 0.034, 0.0035, 0.005, 0.003), handRed))
+const secondTail = new THREE.Mesh(GEO.disc(0.009, 0.003, 0.001, 24).rotateX(Math.PI / 2), handRed)
+secondTail.position.y = -0.022
+secondHand.add(secondTail)
+dialGroup.add(hourHand, minuteHand, secondHand)
+const centerCap = new THREE.Mesh(GEO.disc(0.012, 0.018, 0.002, 32).rotateX(Math.PI / 2), brassDark)
+centerCap.position.z = 0.079
+dialGroup.add(centerCap)
+const centerPin = new THREE.Mesh(GEO.disc(0.004, 0.026, 0.001, 24).rotateX(Math.PI / 2), gold)
+centerPin.position.z = 0.085
+dialGroup.add(centerPin)
+
+lab.add(dialGroup, { name: '镂空表盘', explode: [0, 0.03, 0.54], shadow: false })
+
+// ---------------- 5. 机芯底板与三轮传动
+const plateGroup = new THREE.Group()
+plateGroup.position.set(0, DIAL_Y, -0.038)
+const plateMesh = new THREE.Mesh(GEO.disc(0.142, 0.007, 0.002, 96).rotateX(Math.PI / 2), plateMat)
+plateGroup.add(plateMesh)
+const plateRim = new THREE.Mesh(new THREE.TorusGeometry(0.137, 0.0032, 8, 96), brassDark)
+plateRim.position.z = 0.0045
+plateGroup.add(plateRim)
+for (let i = 0; i < 4; i++) {
+  const a = Math.PI / 4 + i * Math.PI / 2
+  const screw = new THREE.Mesh(GEO.disc(0.005, 0.006, 0.001, 16).rotateX(Math.PI / 2), brass)
+  screw.position.set(Math.cos(a) * 0.124, Math.sin(a) * 0.124, 0.006)
+  plateGroup.add(screw)
+}
+lab.add(plateGroup, { name: '机芯底板', explode: [0, 0.0, -0.08] })
+
+const centerGear = lab.mesh(
+  GEO.gear({ teeth: 36, module: 0.0025, width: 0.012, bore: 0.007, rim: 0.006, spokes: 5 }),
+  brass,
+  { name: '中心轮', pos: [0, DIAL_Y, -0.014], explode: [0, 0.08, 0.10] }
+)
+const leftGear = lab.mesh(
+  GEO.gear({ teeth: 26, module: 0.0025, width: 0.010, bore: 0.006, rim: 0.005, spokes: 4 }),
+  brassDark,
+  { name: '过轮', pos: [-0.070, DIAL_Y - 0.038, -0.014], explode: [-0.13, 0.0, 0.12] }
+)
+const escapeWheel = lab.mesh(
+  GEO.gear({ teeth: 16, module: 0.005, width: 0.010, bore: 0.008, rim: 0.006, spokes: 4 }),
+  gold,
+  { name: '擒纵轮', pos: [0.072, DIAL_Y - 0.060, -0.010], explode: [0.15, 0.0, 0.12] }
+)
+
+// 擒纵叉：两个弯臂末端的叉瓦落在擒纵轮齿顶两侧
+const anchorGroup = new THREE.Group()
+anchorGroup.position.set(0.072, 1.363, -0.002)
+const anchorBar = new THREE.Mesh(GEO.rbox(0.085, 0.012, 0.010, 0.004), blued)
+anchorBar.position.y = 0.003
+anchorGroup.add(anchorBar)
+const anchorAxle = new THREE.Mesh(GEO.disc(0.014, 0.018, 0.003, 24).rotateX(Math.PI / 2), brassDark)
+anchorGroup.add(anchorAxle)
+for (const side of [-1, 1]) {
+  const arm = new THREE.Mesh(GEO.rbox(0.010, 0.108, 0.008, 0.003), blued)
+  arm.position.set(side * 0.019, -0.049, 0)
+  arm.rotation.z = side * 0.36
+  const pallet = new THREE.Mesh(GEO.rbox(0.018, 0.011, 0.013, 0.003), gold)
+  pallet.position.set(side * 0.037, -0.099, 0)
+  pallet.rotation.z = side * 0.45
+  anchorGroup.add(arm, pallet)
+}
+lab.add(anchorGroup, { name: '擒纵叉', explode: [0.16, 0.12, 0.08] })
+
+// ---------------- 6. 摆锤：枢轴、摆杆、黄铜摆锤、校准螺母
+const pendulumGroup = new THREE.Group()
+pendulumGroup.position.set(0, 1.475, -0.058)
+const pivotAxle = new THREE.Mesh(GEO.disc(0.016, 0.034, 0.003, 24).rotateX(Math.PI / 2), brassDark)
+pendulumGroup.add(pivotAxle)
+
+const rodGeo = new THREE.CylinderGeometry(0.0045, 0.0055, 1, 16)
+rodGeo.translate(0, -0.5, 0)
+const rod = new THREE.Mesh(rodGeo, steel)
+rod.scale.y = L_START + 0.125
+pendulumGroup.add(rod)
+
+const bob = new THREE.Mesh(GEO.disc(0.086, 0.030, 0.006, 96).rotateX(Math.PI / 2), brass)
+bob.position.set(0, -L_START, 0.006)
+const bobRing = new THREE.Mesh(new THREE.TorusGeometry(0.061, 0.0032, 10, 72), gold)
+bobRing.position.z = 0.018
+bob.add(bobRing)
+const bobBoss = new THREE.Mesh(GEO.disc(0.018, 0.010, 0.002, 32).rotateX(Math.PI / 2), brassDark)
+bobBoss.position.z = 0.018
+bob.add(bobBoss)
+pendulumGroup.add(bob)
+
+const ratingNut = new THREE.Mesh(GEO.disc(0.016, 0.018, 0.003, 24), brassDark)
+ratingNut.position.set(0, -L_START - 0.102, 0)
+pendulumGroup.add(ratingNut)
+lab.add(pendulumGroup, { name: '摆锤组件', explode: [0, 0.0, 0.36] })
+
+const pivotBracket = lab.mesh(GEO.rbox(0.086, 0.044, 0.020, 0.006), brassDark, {
+  name: '摆锤支架', pos: [0, 1.475, -0.086], explode: [0, 0.0, -0.12],
+})
+
+// ---------------- 7. 重锤与链条
+const weightGroup = new THREE.Group()
+weightGroup.position.set(0.176, 0.755, -0.055)
+const weight = new THREE.Mesh(GEO.disc(0.034, 0.14, 0.006, 48), gold)
+weightGroup.add(weight)
+for (const y of [-0.061, 0.061]) {
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.0345, 0.0035, 8, 48), brassDark)
+  band.rotation.x = Math.PI / 2
+  band.position.y = y
+  weightGroup.add(band)
+}
+const chainParts = []
+const link = new THREE.TorusGeometry(0.0065, 0.0017, 6, 10)
+for (let i = 0; i < 14; i++) {
+  const g = link.clone()
+  if (i % 2) g.rotateY(Math.PI / 2)
+  g.translate(0, 0.074 + i * 0.012, 0)
+  chainParts.push(g)
+}
+const chain = new THREE.Mesh(GEO.merge(chainParts), steel)
+weightGroup.add(chain)
+lab.add(weightGroup, { name: '重锤', explode: [0.24, -0.02, 0.18] })
+
+// ---------------- 8. 部件标签：只在打开“部件名”时出现
+lab.label(bob, '摆锤', { at: [0, 0, 0.022], side: 'left', value: () => `摆长 ${fmt(sim.L, 2)} m` })
+lab.label(pendulumGroup, '摆杆', { at: [0, -0.11, 0], side: 'left', value: () => `周期 ${fmt(period(sim.L), 2)} s` })
+lab.label(escapeWheel, '擒纵轮', { at: [0, 0, 0.012], side: 'right', value: () => '每半周期放行 1 齿' })
+lab.label(anchorGroup, '擒纵叉', { at: [0, -0.04, 0.01], side: 'right', value: () => '随摆锤左右摆动' })
+lab.label(weight, '重锤', { at: [0, 0, 0.04], side: 'right', value: () => '提供摆动能量' })
+
+// ---------------- 9. 模型、滑块与实时计算
+function period(length) { return TAU * Math.sqrt(length / G) }
+
+const sim = {
+  L: L_START,
+  phase: 0.72,
+  clock: 10 * 3600 + 10 * 60,
+  period: period(L_START),
+  rate: 1,
+  errorSec: 0,
+  clicks: 0,
+}
+window.__pendulum = sim
+
+lab.hero({ label: '每分钟完整摆动', unit: '次/分', max: 50, digits: 1 })
+const lengthCtl = lab.slider({
+  id: 'length', label: '摆长（悬点到摆锤中心）', min: L_MIN, max: L_MAX, step: 0.01, value: L_START,
+  unit: 'm', digits: 2, ends: ['短摆 · 摆得快', '长摆 · 摆得慢'],
+})
+
+const presetWrap = document.createElement('div')
+presetWrap.className = 'g5-presets on'
+const presets = [
+  [0.50, '0.50 m 快'],
+  [0.80, '0.80 m 默认'],
+  [1.00, '1.00 m 秒摆'],
+  [1.20, '1.20 m 慢'],
+]
+presetWrap.innerHTML = '<span>快捷摆长</span>' + presets.map(([v, t]) => `<button type="button" data-l="${v}">${t}</button>`).join('')
+lab.$('.lab-ctls').appendChild(presetWrap)
+const presetButtons = [...presetWrap.querySelectorAll('button')]
+const markPreset = () => presetButtons.forEach((b) => b.classList.toggle('act', Math.abs(Number(b.dataset.l) - lengthCtl.value) < 0.005))
+for (const b of presetButtons) b.addEventListener('click', () => { lengthCtl.set(Number(b.dataset.l)); markPreset() })
+lengthCtl.el.addEventListener('input', markPreset)
+markPreset()
+
+const hint = document.createElement('div')
+hint.className = 'g5-hint'
+hint.innerHTML = '<b>拖动</b>旋转 · <b>滚轮</b>缩放 · <b>点击摆锤</b>卡住/释放<br><b>空格</b>暂停 · <b>E</b>拆开 · <b>C</b>剖开 · <b>X</b>透视 · <b>L</b>部件名'
+lab.$('.lab-ctls').appendChild(hint)
+
+const back = document.createElement('a')
+back.className = 'g5-back'
+back.href = 'lq-science-g5-units.html'
+back.textContent = '← 返回科学实验中心'
+lab.$('.lab-ctls').appendChild(back)
+
+let hudClock = 0
+function updateHero(force = false) {
+  const T = period(sim.L)
+  const cycles = 60 / T
+  const rate = T_NOMINAL / T
+  const errorSec = (rate - 1) * 86400
+  const errAbs = Math.abs(errorSec)
+  const dir = errorSec >= 0 ? '快' : '慢'
+  const errText = errAbs < 45
+    ? '每天误差不到 1 分钟'
+    : errAbs < 7200
+      ? `每天${dir} ${fmt(errAbs / 60, errAbs < 600 ? 1 : 0)} 分钟`
+      : `每天${dir} ${fmt(errAbs / 3600, 1)} 小时`
+
+  let sub
+  if (lab.broken) sub = `<span class="bad">摆锤被卡住 · 表盘停止</span> · 点击摆锤或“继续”松开来恢复摆动`
+  else sub = `周期 ${fmt(T, 2)} s · 走时倍率 ${fmt(rate, 3)}×（相对 2 s 标准摆）· ${errText}`
+
+  lab.setHero(cycles, { state: lab.broken ? '已卡住' : '摆动中', sub, bad: lab.broken })
+  sim.period = T
+  sim.rate = rate
+  sim.errorSec = errorSec
+}
+
+lab.onTick((dt) => {
+  const L = clamp(lengthCtl.value, L_MIN, L_MAX)
+  sim.L = L
+  const T = period(L)
+  if (!lab.broken) {
+    sim.phase += (TAU / T) * dt
+    sim.clock += (T_NOMINAL / T) * dt
+  }
+
+  // 摆锤与擒纵叉
+  pendulumGroup.rotation.z = SWING_AMP * Math.sin(sim.phase)
+  anchorGroup.rotation.z = 0.108 * Math.sin(sim.phase)
+  rod.scale.y = L + 0.125
+  bob.position.y = -L
+  ratingNut.position.y = -L - 0.102
+
+  // 擒纵轮每半周期放行一齿：先用 16% 拍长完成跳齿，其余时间停住
+  const step = Math.floor(sim.clock)
+  const frac = clamp(sim.clock - step, 0, 1)
+  const f = clamp(frac / 0.16, 0, 1)
+  const eased = f * f * (3 - 2 * f)
+  const ticks = step + eased
+  escapeWheel.rotation.z = -(ticks * TAU) / 16 + 0.11
+  centerGear.rotation.z = (ticks * TAU) / 36 + 0.06
+  leftGear.rotation.z = -(ticks * TAU) / 26 + 0.14
+
+  // 三根指针：秒针按拍跳动，分针/时针连续走时
+  const shownSeconds = step + eased
+  secondHand.rotation.z = -(((shownSeconds % 60) + 60) % 60) / 60 * TAU
+  minuteHand.rotation.z = -(((sim.clock % 3600) + 3600) % 3600) / 3600 * TAU
+  hourHand.rotation.z = -(((sim.clock % 43200) + 43200) % 43200) / 43200 * TAU
+
+  hudClock += dt
+  if (hudClock > 0.08) { hudClock = 0; updateHero() }
+})
+
+// ---------------- 10. 点摆锤直接卡住/释放，让 3D 模型本身成为可操作按钮
+const canvas = lab.renderer.domElement
+const raycaster = new THREE.Raycaster()
+const pointerNdc = new THREE.Vector2()
+let pointerDown = null
+let hoverAt = 0
+
+function hitsPendulum(e) {
+  const r = canvas.getBoundingClientRect()
+  pointerNdc.x = ((e.clientX - r.left) / r.width) * 2 - 1
+  pointerNdc.y = -((e.clientY - r.top) / r.height) * 2 + 1
+  raycaster.setFromCamera(pointerNdc, lab.camera)
+  return raycaster.intersectObject(pendulumGroup, true).length > 0
+}
+
+canvas.addEventListener('pointerdown', (e) => {
+  if (e.button === 0) pointerDown = { x: e.clientX, y: e.clientY }
+})
+canvas.addEventListener('pointerup', (e) => {
+  if (!pointerDown || e.button !== 0) return
+  const moved = Math.hypot(e.clientX - pointerDown.x, e.clientY - pointerDown.y)
+  pointerDown = null
+  if (moved < 6 && hitsPendulum(e)) { sim.clicks++; lab.toggle('break') }
+})
+canvas.addEventListener('pointermove', (e) => {
+  const now = performance.now()
+  if (now - hoverAt < 70) return
+  hoverAt = now
+  canvas.style.cursor = hitsPendulum(e) ? 'pointer' : ''
+})
+canvas.addEventListener('pointerleave', () => { canvas.style.cursor = '' })
+
+lab.breakIt({
+  label: '卡住摆锤',
+  run() { updateHero(true) },
+  reset() { updateHero(true) },
+})
+
+lab.how(
+  '摆钟靠重锤提供能量。摆锤每完成一次“来回”，擒纵叉就放行擒纵轮一齿，齿轮再带动指针。摆长越长，周期越长，钟就走得越慢；把摆长调回约 1 m，周期接近 2 s，走时最准确。',
+  [
+    'T = 2π√(L / g)，取 g = 9.8 m/s²',
+    '每分钟完整摆动次数 = 60 / T（一次来回算 1 次）',
+    '机芯按 T₀ = 2.00 s 设计：走时倍率 = T₀ / T',
+    '每 24 小时误差 = (T₀ / T − 1) × 86400 s',
+  ]
+)
+
+lab.start()
+
+// 中文化模式按钮与提示，方便五年级学生直接操作
+lab.$('.lab-prompt b').textContent = '五年级科学 /'
+lab.$('.lab-how summary').textContent = '计算原理'
+const modeLabels = { explode: '拆开', cut: '剖开', xray: '透视', slow: '慢放', labels: '部件名' }
+const modeKeys = { run: 'Space', explode: 'E', cut: 'C', xray: 'X', slow: 'S', labels: 'L', break: 'B' }
+lab._syncButtons = function () {
+  for (const b of this.ui.querySelectorAll('.lab-modes button')) {
+    const k = b.dataset.k
+    const text = k === 'run' ? (this.paused ? '继续' : '暂停')
+      : k === 'break' ? (this._break?.label ?? '卡住摆锤')
+      : modeLabels[k]
+    b.innerHTML = `${text}<kbd>${modeKeys[k]}</kbd>`
+    b.classList.toggle('act', k === 'run' ? !!this.paused : k === 'break' ? this.broken : this.target[k] > 0.5)
+  }
+}
+lab._syncButtons()
+updateHero(true)
+</script>
+</body>
+</html>
