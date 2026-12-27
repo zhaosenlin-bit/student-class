@@ -1,4 +1,4 @@
-/* Static + Chromium verification for the sixteen rebuilt Grade-5 courseware pages.
+/* Static + Chromium verification for the twenty rebuilt Grade-5 courseware pages.
  *
  *   node tools/verify-g5-skills.mjs
  *   node tools/verify-g5-skills.mjs --shots
@@ -19,7 +19,7 @@ const CHROME = 'C:/Users/Administrator/AppData/Local/ms-playwright/chromium-1255
 
 const TITLES = {
   'lq-math-g5-polygon-area': '五年级数学 · 多边形的面积｜3D 等积割补台',
-  'lq-science-g5-units': '五年级科学 · 3D 实验中心（7 个独立实验）',
+  'lq-science-g5-units': '五年级科学 · 3D 实验中心（11 个独立实验）',
   'lq-g5-math-para': '五年级数学 · 平行四边形的面积（3D）',
   'lq-g5-math-tri': '五年级数学 · 三角形的面积（3D）',
   'lq-g5-math-trap': '五年级数学 · 梯形的面积（3D）',
@@ -34,12 +34,16 @@ const TITLES = {
   'lq-g5-sci-heat': '五年级科学 · 热与温度（3D）',
   'lq-g5-sci-elec': '五年级科学 · 简单电路（3D）',
   'lq-g5-sci-float': '五年级科学 · 沉浮与浮力（3D）',
+  'lq-g5-sci-sound': '五年级科学 · 声音与振动（3D）',
+  'lq-g5-sci-friction': '五年级科学 · 摩擦力（3D）',
+  'lq-g5-sci-lever': '五年级科学 · 杠杆平衡（3D）',
+  'lq-g5-sci-magnet': '五年级科学 · 磁铁与电磁铁（3D）',
 }
 const IDS = Object.keys(TITLES)
 
 const DEFAULTS = {
   'lq-math-g5-polygon-area': ['7', '个'],
-  'lq-science-g5-units': ['7', '个'],
+  'lq-science-g5-units': ['11', '个'],
   'lq-g5-math-para': ['24', 'cm²'],
   'lq-g5-math-tri': ['12', 'cm²'],
   'lq-g5-math-trap': ['18', 'cm²'],
@@ -53,6 +57,10 @@ const DEFAULTS = {
   'lq-g5-sci-heat': ['48.80', '°C'],
   'lq-g5-sci-elec': ['1.50', 'A'],
   'lq-g5-sci-float': ['0.03', 'N'],
+  'lq-g5-sci-sound': ['256', 'Hz'],
+  'lq-g5-sci-friction': ['0.70', 'N'],
+  'lq-g5-sci-lever': ['20', 'cm'],
+  'lq-g5-sci-magnet': ['1.20', 'N'],
 }
 
 const failures = []
@@ -199,8 +207,8 @@ async function runPageChecks(browser, id) {
     check((await text(page, '#hubPreviewTag')).includes('组合图形'), 'math-hub: card selection')
     check((await page.locator('#hubOpenBtn').getAttribute('href')) === 'lq-g5-math-combo.html', 'math-hub: combo open link')
   } else if (id === 'lq-science-g5-units') {
-    check(await page.locator('#sciHubStations .hub-station').count() === 7, 'science-hub: station count')
-    check(await page.locator('#sciHubCards .hub-card').count() === 7, 'science-hub: card count')
+    check(await page.locator('#sciHubStations .hub-station').count() === 11, 'science-hub: station count')
+    check(await page.locator('#sciHubCards .hub-card').count() === 11, 'science-hub: card count')
     await page.locator('#sciHubStations .hub-station[data-idx="4"]').click()
     await page.waitForTimeout(160)
     check((await text(page, '#sciHubCorner')).includes('热与温度'), 'science-hub: station 4 corner')
@@ -216,6 +224,22 @@ async function runPageChecks(browser, id) {
     check((await text(page, '#sciHubReadName')).includes('地球表面的变化'), 'science-hub: card selection')
     await page.keyboard.press('ArrowRight')
     check((await text(page, '#sciHubReadName')).includes('生物与环境'), 'science-hub: keyboard next')
+    await page.locator('#sciHubStations .hub-station[data-idx="7"]').click()
+    await page.waitForTimeout(120)
+    check((await text(page, '#sciHubCorner')).includes('声音与振动'), 'science-hub: station 7 corner')
+    check((await page.locator('#sciHubOpen').getAttribute('href')).includes('lq-g5-sci-sound.html'), 'science-hub: station 7 open link')
+    await page.locator('#sciHubStations .hub-station[data-idx="8"]').click()
+    await page.waitForTimeout(120)
+    check((await text(page, '#sciHubCorner')).includes('摩擦力'), 'science-hub: station 8 corner')
+    check((await page.locator('#sciHubOpen').getAttribute('href')).includes('lq-g5-sci-friction.html'), 'science-hub: station 8 open link')
+    await page.locator('#sciHubStations .hub-station[data-idx="9"]').click()
+    await page.waitForTimeout(120)
+    check((await text(page, '#sciHubCorner')).includes('杠杆平衡'), 'science-hub: station 9 corner')
+    check((await page.locator('#sciHubOpen').getAttribute('href')).includes('lq-g5-sci-lever.html'), 'science-hub: station 9 open link')
+    await page.locator('#sciHubStations .hub-station[data-idx="10"]').click()
+    await page.waitForTimeout(120)
+    check((await text(page, '#sciHubCorner')).includes('磁铁与电磁铁'), 'science-hub: station 10 corner')
+    check((await page.locator('#sciHubOpen').getAttribute('href')).includes('lq-g5-sci-magnet.html'), 'science-hub: station 10 open link')
     await page.locator('#sciHubSpin').click()
     check((await page.locator('#sciHubSpin').getAttribute('aria-pressed')) === 'false', 'science-hub: spin off')
     await dragCanvas(page, '#scienceHubHost canvas')
@@ -373,6 +397,43 @@ async function runPageChecks(browser, id) {
     await page.locator('#floatDropBtn').click()
     await page.waitForTimeout(200)
     await dragCanvas(page, '#floatHost canvas')
+  } else if (id === 'lq-g5-sci-sound') {
+    await page.locator('.a-preset-row button[data-freq="480"]').click()
+    await page.waitForTimeout(80)
+    check((await text(page, '#a-metric-value')) === '480', 'sci-sound: high-frequency preset 480Hz')
+    await setRange(page, '#soundAmpRange', 100)
+    check((await text(page, '#soundReadAmp')) === '1.20 mm' && (await text(page, '#soundReadDb')) === '80.0 dB', 'sci-sound: amp=100 -> 1.20mm / 80.0dB')
+    await page.locator('#soundStrikeBtn').click()
+    await page.waitForTimeout(80)
+    check((await text(page, '#soundCorner')).includes('音叉正在振动'), 'sci-sound: strike keeps fork vibrating')
+    await dragCanvas(page, '#soundHost canvas')
+  } else if (id === 'lq-g5-sci-friction') {
+    await page.locator('.a-preset-row button[data-mu="0.6"]').click()
+    await page.waitForTimeout(80)
+    check((await text(page, '#a-metric-value')) === '2.40', 'sci-friction: rough surface 2.40N')
+    await page.locator('#frictionPullBtn').click()
+    await page.waitForTimeout(60)
+    check((await text(page, '#frictionReadState')) === '匀速拉动中', 'sci-friction: pull state active')
+    await dragCanvas(page, '#frictionHost canvas')
+  } else if (id === 'lq-g5-sci-lever') {
+    await page.locator('.a-preset-row button[data-f1="3"]').click()
+    await page.waitForTimeout(80)
+    check((await text(page, '#a-metric-value')) === '45', 'sci-lever: 3N x 30cm / 2N -> 45cm')
+    await page.locator('#leverResetBtn').click()
+    await page.waitForTimeout(80)
+    check((await text(page, '#a-metric-value')) === '20', 'sci-lever: reset to 20cm')
+    await dragCanvas(page, '#leverHost canvas')
+  } else if (id === 'lq-g5-sci-magnet') {
+    check((await text(page, '#magnetReadClips')) === '15 枚', 'sci-magnet: default attracts 15 clips')
+    await page.locator('#magnetSwitchBtn').click()
+    check((await text(page, '#a-metric-value')) === '0.00' && (await text(page, '#magnetReadClips')) === '0 枚', 'sci-magnet: open circuit removes magnetism')
+    await page.locator('#magnetSwitchBtn').click()
+    await page.locator('#magnetCoreBtn').click()
+    check((await text(page, '#a-metric-value')) === '0.42' && (await text(page, '#magnetReadClips')) === '5 枚', 'sci-magnet: removing core -> 0.42N / 5 clips')
+    await page.locator('.a-preset-row button[data-turns="120"]').click()
+    await page.waitForTimeout(80)
+    check((await text(page, '#a-metric-value')) === '4.80', 'sci-magnet: 120 turns / 2A -> 4.80N')
+    await dragCanvas(page, '#magnetHost canvas')
   } else if (id === 'lq-g5-sci-time') {
     await page.locator('.g5-presets button[data-l="1"]').click()
     await page.waitForTimeout(260)
@@ -399,7 +460,7 @@ async function runPageChecks(browser, id) {
   check(errors.length === 0, `${id}: runtime errors: ${errors.join(' | ')}`)
   check(external.length === 0, `${id}: external requests: ${external.join(', ')}`)
 
-  if (WANT_SHOTS && ['lq-math-g5-polygon-area', 'lq-science-g5-units', 'lq-g5-math-para', 'lq-g5-math-box', 'lq-g5-sci-light', 'lq-g5-sci-eco', 'lq-g5-sci-elec', 'lq-g5-sci-time'].includes(id)) {
+  if (WANT_SHOTS && ['lq-math-g5-polygon-area', 'lq-science-g5-units', 'lq-g5-math-para', 'lq-g5-math-box', 'lq-g5-sci-light', 'lq-g5-sci-eco', 'lq-g5-sci-elec', 'lq-g5-sci-time', 'lq-g5-sci-sound', 'lq-g5-sci-friction', 'lq-g5-sci-lever', 'lq-g5-sci-magnet'].includes(id)) {
     await page.setViewportSize({ width: 1440, height: 1000 })
     await page.evaluate(() => window.scrollTo(0, 0))
     await page.waitForTimeout(350)

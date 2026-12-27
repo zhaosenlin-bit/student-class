@@ -1,4 +1,4 @@
-/* Register the sixteen Grade-5 3D lessons in the merged catalogue.
+/* Register the twenty Grade-5 3D lessons in the merged catalogue.
  * Idempotent: re-run after build-leqixiang.mjs regenerates catalog.json.
  *   node tools/register-g5-courses.mjs
  * The bodies must exist as mirror/leqixiang/courseware/<id>.html, otherwise
@@ -21,6 +21,12 @@ const sandbox = { window: {}, console };
 vm.createContext(sandbox);
 vm.runInContext(fs.readFileSync(path.join(TPL, 'lessons.js'), 'utf8'), sandbox, { filename: 'lessons.js' });
 const LESSONS = sandbox.window.G5_LESSONS;
+const EXTRA = {
+  'lq-g5-sci-sound': { subject: '科学', title: '五年级科学 · 声音与振动（3D）' },
+  'lq-g5-sci-friction': { subject: '科学', title: '五年级科学 · 摩擦力（3D）' },
+  'lq-g5-sci-lever': { subject: '科学', title: '五年级科学 · 杠杆平衡（3D）' },
+  'lq-g5-sci-magnet': { subject: '科学', title: '五年级科学 · 磁铁与电磁铁（3D）' },
+};
 
 const base = {
   stages: ['小学'],
@@ -50,7 +56,7 @@ const base = {
   source: 'xbjiaoyu',
 };
 
-const HUB_TITLE = '五年级科学 · 3D 实验中心（7 个独立实验）';
+const HUB_TITLE = '五年级科学 · 3D 实验中心（11 个独立实验）';
 
 /* id -> catalogue copy. Public fields are filled in below. */
 const META = {
@@ -67,16 +73,20 @@ const META = {
     ],
   },
   [HUB]: {
-    tagline: '3D 实验索引 · 7 个独立课件',
-    description: '科学合集已改成 3D 实验中心：上方是可拖动旋转的立体器材展示台，下方七张卡片各用对应课件的真实 3D 场景作缩略图，点卡片进入独立实验。光、计量时间、地球表面、生物与环境之外，新增热、电、沉浮与浮力三个单元，读数统一用 cm、s、mm、mg/L、°C、A、N 等真实单位。',
-    features: ['旋转 3D 主舞台', '7 张实时 3D 缩略图', '4 个原单元 + 3 个新单元', '点击进入独立课件'],
-    taxonomy: [{ domain: '五年级', chapter: '核心单元', topics: ['光', '计量时间', '地球表面的变化', '生物与环境', '热', '电', '沉浮与浮力'] }],
+    tagline: '3D 实验索引 · 11 个独立课件',
+    description: '科学合集已改成 11 工位 3D 实验中心：上方是可拖动旋转的立体器材展示台，下方十一张卡片各用对应课件的真实 3D 场景作缩略图，点卡片进入独立实验。原有光、计量时间、地球表面、生物与环境、热、电、沉浮与浮力之外，新增声音与振动、摩擦力、杠杆平衡、磁铁与电磁铁四个 3D 实验，读数统一用 cm、s、mm、mg/L、°C、A、N、Hz、dB 等真实单位。',
+    features: ['旋转 3D 主舞台', '11 张实时 3D 缩略图', '7 个原单元 + 4 个新实验', '点击进入独立课件'],
+    taxonomy: [{ domain: '五年级', chapter: '核心单元', topics: ['光', '计量时间', '地球表面的变化', '生物与环境', '热', '电', '沉浮与浮力', '声音与振动', '摩擦力', '杠杆平衡', '磁铁与电磁铁'] }],
     modules: [
       { title: '光与影', description: '手电筒、木块、白屏与卷尺，用相似三角形算影子高度（cm）。' },
       { title: '计量时间（摆）', description: '木架单摆、黄铜摆球与秒表，读周期 T 与每分钟摆动次数。' },
       { title: '地球表面的变化', description: '分层岩层、人工降雨与雨量计，读侵蚀深度（mm）。' },
       { title: '生物与环境', description: '玻璃生态瓶与溶氧仪，读溶氧（mg/L）和稳定度。' },
       { title: '热 · 电 · 沉浮', description: '酒精灯与温度计、电池与电流表、水槽与弹簧秤三组新 3D 实验。' },
+      { title: '声音与振动', description: '音叉、声波光点与响度表，读频率（Hz）和响度（dB）。' },
+      { title: '摩擦力', description: '物块、接触面与弹簧秤，用 f = μ × N 读滑动摩擦力（N）。' },
+      { title: '杠杆平衡', description: '杠杆尺与两侧钩码，按 F₁L₁ = F₂L₂ 自动调平。' },
+      { title: '磁铁与电磁铁', description: '电池、线圈、铁芯与回形针，比较匝数、电流和铁芯的影响。' },
     ],
   },
 
@@ -221,10 +231,50 @@ const META = {
       { title: '读弹簧秤', description: '浮力等于排开液体的重力，用 N 作单位。' },
     ],
   },
+  'lq-g5-sci-sound': {
+    tagline: '3D 音叉 · 声波 · 响度表（Hz / dB）',
+    description: '只做「声音与振动」这一个 3D 实验：金属音叉、木共鸣箱、拾音器、声波光点和声级表组成可旋转的三维实验台。点音叉或按按钮重新敲击，调频率和振幅，实时读频率（Hz）、周期（ms）、振幅（mm）与响度（dB），理解振动产生声音以及音调、响度的区别。',
+    features: ['3D 音叉与共鸣箱', '振动产生声音', '频率决定音调', '振幅决定响度'],
+    taxonomy: [{ domain: '五年级上册', chapter: '声音', topics: ['声音的产生', '振动与频率', '音调与响度'] }],
+    modules: [
+      { title: '敲击音叉', description: '敲击让音叉振动，振动在空气中形成声波。' },
+      { title: '调频率与振幅', description: '频率越高音调越高，振幅越大声音越响。' },
+    ],
+  },
+  'lq-g5-sci-friction': {
+    tagline: '3D 物块 · 接触面 · 弹簧秤（N）',
+    description: '只做「摩擦力」这一个 3D 实验：立体物块、可更换粗糙程度的木板、砂纸和毛巾接触面、拉力与摩擦力箭头、弹簧秤和砝码组成三维实验台。调节 μ 与压力，点“匀速拉动”看物块沿接触面移动，读滑动摩擦力（N），理解 f = μ × N。',
+    features: ['3D 物块与接触面', '匀速拉动演示', '粗糙程度与压力', 'f = μ × N'],
+    taxonomy: [{ domain: '五年级上册', chapter: '摩擦力', topics: ['滑动摩擦力', '接触面粗糙程度', '压力'] }],
+    modules: [
+      { title: '换接触面', description: '接触面越粗糙，μ 越大，滑动摩擦力越大。' },
+      { title: '改变压力', description: '压力越大，滑动摩擦力越大，f = μ × N。' },
+    ],
+  },
+  'lq-g5-sci-lever': {
+    tagline: '3D 杠杆尺 · 支点 · 钩码（cm / N）',
+    description: '只做「杠杆平衡」这一个 3D 实验：木质杠杆尺、三角支点、左右钩码和力臂标注组成可旋转的三维实验台。调 F₁、L₁ 与 F₂，右侧钩码自动移动到平衡位置，实时读力臂（cm）与两侧力矩，验证 F₁ × L₁ = F₂ × L₂。',
+    features: ['3D 杠杆尺与钩码', '左右力矩对照', '自动调平', 'F₁L₁ = F₂L₂'],
+    taxonomy: [{ domain: '五年级上册', chapter: '简单机械', topics: ['杠杆', '力臂', '杠杆平衡'] }],
+    modules: [
+      { title: '调力臂', description: '右侧力臂 L₂ = F₁ × L₁ ÷ F₂。' },
+      { title: '看力矩', description: '两侧力矩相等时，杠杆保持水平平衡。' },
+    ],
+  },
+  'lq-g5-sci-magnet': {
+    tagline: '3D 线圈 · 铁芯 · 回形针（N）',
+    description: '只做「磁铁与电磁铁」这一个 3D 实验：电池组、线圈、可插拔铁芯、开关、磁力线和 60 枚回形针组成三维实验台。通断电、调匝数与电流、插拔铁芯，看磁力线与回形针数量变化，实时读磁力（N），总结增强电磁铁磁性的方法。',
+    features: ['3D 线圈与铁芯', '通断电演示', '匝数 / 电流 / 铁芯', '真实单位 N'],
+    taxonomy: [{ domain: '五年级下册', chapter: '电与磁', topics: ['电磁铁', '电流的磁效应', '磁力强弱'] }],
+    modules: [
+      { title: '通断电路', description: '通电产生磁性，断电后磁性很快消失。' },
+      { title: '增强磁性', description: '增加匝数、增大电流或插入铁芯，磁力都会增强。' },
+    ],
+  },
 };
 
 const COURSES = Object.keys(META).map((id) => {
-  const L = LESSONS[id];
+  const L = LESSONS[id] || EXTRA[id];
   const subject = id === HUB ? '科学' : L.subject;
   return {
     ...base,

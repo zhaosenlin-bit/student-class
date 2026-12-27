@@ -1,4 +1,4 @@
-/* Build the sixteen Grade-5 courseware pages from the local skill templates.
+/* Build the twenty Grade-5 courseware pages from the local skill templates.
  *
  *   node tools/build-g5-skills.mjs
  *
@@ -136,6 +136,34 @@ const PAGES = [
     back: BACK_SCI, subjectEn: 'SCIENCE', three: true,
   },
   {
+    id: 'lq-g5-sci-sound', kind: 'anatomy', js: 'anatomy/sci-sound.js', body: 'anatomy/sci-sound.html',
+    title: '五年级科学 · 声音与振动（3D）', subject: '科学', kicker: 'GRADE 5 SCIENCE · 声学实验',
+    sub: '敲击音叉使它振动，调节频率和振幅，观察叉股振动、声波光点与响度表，理解音调和响度的变化。',
+    metricLabel: '频率', metricValue: '256', unit: 'Hz', metricState: '中音 · 振幅 0.72 mm · 68.0 dB',
+    back: BACK_SCI, subjectEn: 'SCIENCE', three: true,
+  },
+  {
+    id: 'lq-g5-sci-friction', kind: 'anatomy', js: 'anatomy/sci-friction.js', body: 'anatomy/sci-friction.html',
+    title: '五年级科学 · 摩擦力（3D）', subject: '科学', kicker: 'GRADE 5 SCIENCE · 力学实验',
+    sub: '把物块放在不同粗糙程度的接触面上，改变压力并用弹簧秤匀速拉动，比较滑动摩擦力的大小。',
+    metricLabel: '滑动摩擦力', metricValue: '0.70', unit: 'N', metricState: '木板 · μ 0.35 × 压力 2.0 N',
+    back: BACK_SCI, subjectEn: 'SCIENCE', three: true,
+  },
+  {
+    id: 'lq-g5-sci-lever', kind: 'anatomy', js: 'anatomy/sci-lever.js', body: 'anatomy/sci-lever.html',
+    title: '五年级科学 · 杠杆平衡（3D）', subject: '科学', kicker: 'GRADE 5 SCIENCE · 简单机械',
+    sub: '在杠杆尺两侧挂上钩码，调钩码重和力臂，观察右侧钩码如何移动到使杠杆平衡的位置。',
+    metricLabel: '右侧力臂', metricValue: '20', unit: 'cm', metricState: '2.0 N × 20 cm = 2.0 N × 20 cm',
+    back: BACK_SCI, subjectEn: 'SCIENCE', three: true,
+  },
+  {
+    id: 'lq-g5-sci-magnet', kind: 'anatomy', js: 'anatomy/sci-magnet.js', body: 'anatomy/sci-magnet.html',
+    title: '五年级科学 · 磁铁与电磁铁（3D）', subject: '科学', kicker: 'GRADE 5 SCIENCE · 电磁实验',
+    sub: '给线圈通电，观察铁芯和回形针被吸引；改变匝数、电流与铁芯，比较电磁铁磁性的强弱。',
+    metricLabel: '磁力', metricValue: '1.20', unit: 'N', metricState: '60 匝 × 1.0 A · 有铁芯 · 吸 15 枚',
+    back: BACK_SCI, subjectEn: 'SCIENCE', three: true,
+  },
+  {
     id: 'lq-math-g5-polygon-area', kind: 'hub', js: 'hubs/math-hub.js', body: 'hubs/math-hub.html',
     title: '五年级数学 · 多边形的面积｜3D 等积割补台', subject: '数学', kicker: 'GRADE 5 MATH · 3D 等积割补台',
     sub: '先在上方互动预览里切换图形和步骤，再进入完整的 3D 等积割补、长方体、因数和分数实验。',
@@ -144,9 +172,9 @@ const PAGES = [
   },
   {
     id: 'lq-science-g5-units', kind: 'hub', js: 'hubs/science-hub.js', body: 'hubs/science-hub.html',
-    title: '五年级科学 · 3D 实验中心（7 个独立实验）', subject: '科学', kicker: 'GRADE 5 SCIENCE · 3D 实验中心',
-    sub: '一个可旋转的科学展示台：点工位切换光、摆、岩层、生态瓶、热、电路和沉浮 3D 模型，再进入完整实验。',
-    metricLabel: '实验工位', metricValue: '7', unit: '个', metricState: '7 个独立 3D 实验 · 任选工位',
+    title: '五年级科学 · 3D 实验中心（11 个独立实验）', subject: '科学', kicker: 'GRADE 5 SCIENCE · 3D 实验中心',
+    sub: '一个可旋转的科学展示台：点工位切换光、摆、岩层、生态瓶、热、电路、沉浮、声音、摩擦、杠杆和电磁铁 3D 模型，再进入完整实验。',
+    metricLabel: '实验工位', metricValue: '11', unit: '个', metricState: '11 个独立 3D 实验 · 任选工位',
     back: { href: '../', text: '← 返回课件库' }, subjectEn: 'SCIENCE', three: true, hasOwnFooter: true,
   },
 ]
